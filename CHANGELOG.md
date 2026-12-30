@@ -50,7 +50,7 @@ changes are listed under *Unreleased* until the first public version.
 - **Intune application packages** can only be downloaded by an administrator,
   who is also the only one to see their install commands and detection script.
 - **Vanitas install commands** are hidden (catalogue, command history, activity log) from profiles without
-  write access to applications.
+  write access to applications. The agent no longer writes them to its own log.
 - **Dependencies updated**: React 19, Vite 8.4 (fixes GHSA-p4f5-76q4-ffq7, remote code execution on
   a network-exposed development server), Vitest 5, and every Python package of both servers; lock
   files regenerated. The .NET agent is not included.

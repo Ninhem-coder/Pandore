@@ -155,7 +155,8 @@ public static class InstallRunner
         process.OutputDataReceived += (_, e) => AppendBounded(stdout, e.Data);
         process.ErrorDataReceived += (_, e) => AppendBounded(stderr, e.Data);
 
-        logger.LogInformation("Lancement de l'installation : {Command}", installCommand);
+        // Jamais la commande elle-même : elle peut contenir une licence ou un mot de passe (2026-12-30).
+        logger.LogInformation("Lancement de l'installation...");
         process.Start();
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
