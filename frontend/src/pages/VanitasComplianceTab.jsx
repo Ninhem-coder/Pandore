@@ -12,6 +12,7 @@ import {
 import { ConfirmButton, VanitasWizardShell, fmtRelative } from "./vanitasShared.jsx";
 import { getLang, localizedTable, tr } from "../i18n/core.js";
 import { trRich } from "../i18n/rich.jsx";
+import "../vanitas.css";
 
 // "Règles de conformité" (page d'Administration séparée) a été retirée le 2026-09-09 (demande
 // de Nicolas — "on gère tout depuis Conformité") : `TEMPLATE` vit désormais ici, seul

@@ -11,6 +11,8 @@ export default defineConfig({
       "/api": {
         target: "http://localhost:8000",
         changeOrigin: true,
+        // Transmet l'IP réelle (X-Forwarded-For) : l'anti-bruteforce du backend compte par IP.
+        xfwd: true,
       },
     },
   },
@@ -20,5 +22,6 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.js"],
+    setupFiles: ["./vitest.setup.js"],
   },
 });

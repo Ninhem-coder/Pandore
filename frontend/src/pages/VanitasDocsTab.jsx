@@ -5,6 +5,7 @@ import { getLang, tr } from "../i18n/core.js";
 import CONTENT_EN from "./vanitasDocsContent.en.js";
 import CONTENT_FR from "./vanitasDocsContent.fr.js";
 import { Block, Inline, Schema, countMatches } from "./vanitasDocsParts.jsx";
+import "../vanitas.css";
 
 const GROUP_ORDER = ["start", "overview", "security", "inventory", "admin", "reference"];
 

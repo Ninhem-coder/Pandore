@@ -5,13 +5,16 @@ import { isErrorPayload, useVanitasAgents } from "../hooks/useDashboardData.js";
 import { fmtRelative } from "./vanitasShared.jsx";
 import { tr } from "../i18n/core.js";
 import { trRich } from "../i18n/rich.jsx";
+import "../vanitas.css";
 
 const STORAGE_KEY = "vanitasAgentServerUrl";
 
-function buildInstallCommand(token, serverUrl) {
+/** `CAFINGERPRINT` (2026-12-30) : l'agent refuse de s'enrôler si la CA du serveur contacté n'a pas
+ * cette empreinte — c'est ce qui l'empêche d'envoyer son token à un serveur usurpé. */
+function buildInstallCommand({ token, ca_fingerprint: fingerprint }, serverUrl) {
   const url = (serverUrl || "").trim();
   if (!token || !url) return null;
-  return `msiexec /i EndpointAgent.msi ENROLLMENTTOKEN=${token} SERVERURL=${url} /qn`;
+  return `msiexec /i EndpointAgent.msi ENROLLMENTTOKEN=${token} CAFINGERPRINT=${fingerprint} SERVERURL=${url} /qn`;
 }
 
 /** 🔧 Bug réel signalé par Nicolas (2026-09-11) : le champ a été rempli avec l'adresse DE CE
@@ -169,7 +172,7 @@ export default function VanitasEnrollTab({ onNavigateVanitas }) {
     setError(null);
   }
 
-  const baseCommand = result ? buildInstallCommand(result.token, serverUrl) : null;
+  const baseCommand = result ? buildInstallCommand(result, serverUrl) : null;
   const installCommand = baseCommand && withLog ? `${baseCommand} /l*v install.log` : baseCommand;
   const urlLooksLikeDashboard = looksLikeThisDashboard(serverUrl);
   const urlLooksLikeHttp = !urlLooksLikeDashboard && looksLikeHttpMismatch(serverUrl);

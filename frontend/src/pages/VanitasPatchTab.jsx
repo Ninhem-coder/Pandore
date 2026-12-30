@@ -6,6 +6,7 @@ import { isErrorPayload, useVanitasGroups, useVanitasPatchStatus } from "../hook
 import { CVE_SEVERITY_COLORS } from "../theme.js";
 import { ConfirmButton, fmtRelative } from "./vanitasShared.jsx";
 import { tr } from "../i18n/core.js";
+import "../vanitas.css";
 
 /**
  * "Vanitas" > Sécurité > Mises à jour Vanitas (2026-09-17, maquette validée par Nicolas —

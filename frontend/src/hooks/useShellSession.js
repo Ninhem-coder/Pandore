@@ -16,12 +16,14 @@ export function useShellSession(sessionId) {
   const [events, setEvents] = useState([]);
   const [status, setStatus] = useState("waiting"); // waiting | active | closed | timed_out | stale | error
   const [error, setError] = useState(null);
+  const [startedBy, setStartedBy] = useState(null);
   const lastIdRef = useRef(0);
 
   useEffect(() => {
     lastIdRef.current = 0;
     setEvents([]);
     setError(null);
+    setStartedBy(null);
     setStatus(sessionId ? "active" : "waiting");
 
     if (!sessionId) return undefined;
@@ -45,6 +47,7 @@ export function useShellSession(sessionId) {
           setEvents((prev) => [...prev, ...eventsPayload]);
         }
 
+        setStartedBy(sessionPayload.started_by);
         if (sessionPayload.is_stale) {
           setStatus("stale");
         } else {
@@ -108,5 +111,5 @@ export function useShellSession(sessionId) {
     }
   }
 
-  return { events, status, error, sendLine, stop };
+  return { events, status, error, startedBy, sendLine, stop };
 }

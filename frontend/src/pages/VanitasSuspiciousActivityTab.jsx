@@ -14,6 +14,7 @@ import { api } from "../api.js";
 import { ConfirmButton, fmtDateTime, fmtRelative, hasVanitasAccess, VanitasWizardShell } from "./vanitasShared.jsx";
 import { currentLocale, localizedTable, tr } from "../i18n/core.js";
 import { trRich } from "../i18n/rich.jsx";
+import "../vanitas.css";
 
 /**
  * Onglet transverse "Activités suspectes" (jalon "détection d'activités suspectes sur les

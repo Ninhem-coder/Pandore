@@ -107,6 +107,7 @@ export default [
       { warn: { title: "Filtering happens on the endpoint", text: "The agent only sends events that trigger a rule — never a raw stream. An event that matches no rule will never appear here, even afterwards: the endpoint's Windows logs remain the only complete source." } },
       { p: "An event starts as \"New\" and closes as \"Acknowledged\", \"False positive\" or \"Escalated\". An acknowledged event can still be requalified; the last two statuses are final. Isolated endpoints have their own list, with the reason and author of the isolation, and are released from there." },
       { high: { title: "False positives are expected", text: "Some rules also match legitimate IT use (a deployment script with encoded PowerShell, an on-call engineer on RDP at night). This page is for triage, not blind alerting." } },
+      { p: "Events are kept for one year, whatever their status, then deleted." },
     ],
   },
   {
@@ -318,6 +319,7 @@ export default [
     body: [
       { p: "The address asked for is the one **the endpoint** will use to reach the Vanitas server (port 8443 by default), not this dashboard's. The server only accepts HTTPS." },
       { warn: { title: "Copy the token with the button", text: "A retyped token or a `<TOKEN>` template pasted by mistake ends in a 401 \"invalid token\", even though the MSI installation succeeded. The token becomes unusable as soon as an endpoint uses it." } },
+      { p: "The command also carries the fingerprint of the certificate authority (`CAFINGERPRINT`). The agent compares it with the server's before sending its token, and refuses to enroll if it is missing or different: it cannot be diverted to a fake server." },
       { p: "Tracking shows any endpoint enrolled since the token was generated: the dashboard does not know which endpoint used which token. If two people enroll at the same time, both endpoints appear." },
     ],
   },
@@ -353,7 +355,7 @@ export default [
     perm: "Read-write on \"terminal\" — read alone opens nothing.",
     body: [
       { p: "The session runs with the agent service's rights, i.e. **SYSTEM**: whatever is typed runs for real, right away. Only one session can be active at a time on an endpoint. Opening goes through a command like any other, picked up by the agent at its next check-in (up to about five minutes)." },
-      { high: { title: "Nothing here is discreet", text: "Every session and every line going through it, error output included, is recorded in the log **with no time limit**. Keep it for diagnostics no other page allows; prefer a compliance rule or a deployment, which are traced and repeatable, for everything else." } },
+      { high: { title: "Nothing here is discreet", text: "Every session and every line going through it, error output included, is recorded in the log **with no time limit**, along with the account that typed each command. Keep it for diagnostics no other page allows; prefer a compliance rule or a deployment, which are traced and repeatable, for everything else." } },
       { p: "Leaving the endpoint's details and coming back does not reopen the previous session: a new one must be opened." },
     ],
   },

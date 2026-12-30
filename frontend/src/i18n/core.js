@@ -1,15 +1,13 @@
-import fr from "./fr.js";
-import en from "./en.js";
-import AREAS from "./messages/index.js";
-
 /**
  * Interface translation — pure functions, no React (tested in `i18n.test.js`).
  *
  * Messages are flat `{ key: template }` dictionaries, one per language. A template may hold
  * `{name}` placeholders. A key with a numeric `count` variable can have plural forms
- * `<key>.one` / `<key>.other`, chosen with `Intl.PluralRules` for the language. A key missing
- * in a language falls back to French, then to the key itself, so a forgotten translation
- * never breaks a page.
+ * `<key>.one` / `<key>.other`, chosen with `Intl.PluralRules` for the language. Both languages
+ * have the same keys (checked in `i18n.test.js`); an unknown key is returned as is.
+ *
+ * Only the language in use is downloaded: call `loadLang` before translating in a language
+ * (`main.jsx` does it before the first render, `I18nProvider` before switching).
  */
 
 export const DEFAULT_LANG = "fr";
@@ -22,18 +20,34 @@ export const LANGUAGES = [
 
 export const LOCALES = { fr: "fr-FR", en: "en-US" };
 
-/** Shell strings (`fr.js`/`en.js`) plus one module per area of the interface (`messages/`). */
-export const MESSAGES = {
-  fr: Object.assign({}, fr, ...AREAS.map((area) => area.fr)),
-  en: Object.assign({}, en, ...AREAS.map((area) => area.en)),
+const LOADERS = {
+  fr: () => import("./messages/fr/index.js"),
+  en: () => import("./messages/en/index.js"),
 };
 
+/** Dictionaries loaded so far, by language. */
+export const MESSAGES = {};
+
+export async function loadLang(lang) {
+  const code = normalizeLang(lang);
+  MESSAGES[code] ??= (await LOADERS[code]()).default;
+}
+
 export function normalizeLang(value) {
-  return Object.hasOwn(MESSAGES, value) ? value : DEFAULT_LANG;
+  return Object.hasOwn(LOCALES, value) ? value : DEFAULT_LANG;
+}
+
+/** Language chosen in this browser, French by default. */
+export function storedLang() {
+  try {
+    return normalizeLang(localStorage.getItem(STORAGE_KEY));
+  } catch {
+    return DEFAULT_LANG;
+  }
 }
 
 function lookup(lang, key) {
-  return MESSAGES[lang][key] ?? MESSAGES[DEFAULT_LANG][key];
+  return MESSAGES[lang]?.[key];
 }
 
 export function translate(lang, key, vars) {

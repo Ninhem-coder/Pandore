@@ -28,6 +28,7 @@ import {
   toneVar,
 } from "./vanitasShared.jsx";
 import { currentLocale, localizedTable, tr } from "../i18n/core.js";
+import "../vanitas.css";
 
 const ALERTS_MAX = 6;
 

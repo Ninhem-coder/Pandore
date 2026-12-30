@@ -1,4 +1,4 @@
-/** French interface strings (reference language). Keys are shared with `en.js`. */
+/** Interface strings — application shell, French (reference language). Same keys as `../en/shell.js`. */
 export default {
   // Sidebar rail
   "nav.worlds": "Mondes",

@@ -4,6 +4,7 @@ import { IconLaptop, IconLayers, IconShield, IconUpload } from "../components/ic
 import { useVanitasActivityLog, useVanitasAgents } from "../hooks/useDashboardData.js";
 import { COMMAND_LABELS, fmtDateTime } from "./vanitasShared.jsx";
 import { currentLocale, localizedTable, tr } from "../i18n/core.js";
+import "../vanitas.css";
 
 // Même motif EXACT que `HISTORY_RANGES`/`HistoryRangePicker` de OverviewTab.jsx (déjà dupliqué
 // une première fois par l'ex-"Commandes", voir historique de ce fichier) — "90 j" correspond à

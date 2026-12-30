@@ -1894,6 +1894,7 @@ export default function VanitasDeviceDetail({
                       {shell.status === "active" && tr("vdd.sessionActive")}
                       {shell.status === "stale" && tr("vdd.sessionStale")}
                       {(shell.status === "closed" || shell.status === "timed_out") && tr("vdd.sessionClosed")}
+                      {shell.startedBy && ` · ${tr("vdd.openedBy", { user: shell.startedBy })}`}
                     </span>
                     <button
                       type="button"
@@ -1911,6 +1912,7 @@ export default function VanitasDeviceDetail({
                     ) : (
                       shell.events.map((e) => (
                         <div key={e.id} className={`vanitas-hud-terminal-line ${e.direction === "input" ? "input" : e.source}`}>
+                          {e.direction === "input" && e.actor && <span className="vanitas-terminal-actor">{e.actor}</span>}
                           {e.content}
                         </div>
                       ))

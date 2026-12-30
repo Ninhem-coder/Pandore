@@ -114,6 +114,7 @@ export default [
       { warn: { title: "Le filtrage se fait sur le poste", text: "L'agent n'envoie que les événements qui déclenchent une règle — jamais un flux brut. Un événement qui ne correspond à aucune règle n'apparaîtra jamais ici, même après coup : les journaux Windows du poste restent la seule source complète." } },
       { p: "Un événement part en « Nouveau » et se referme en « Accusé réception », « Faux positif » ou « Escaladé ». Un événement accusé réception peut encore être requalifié ; les deux derniers statuts sont définitifs. Les postes isolés apparaissent dans leur propre liste, avec le motif et l'auteur de l'isolement, et se libèrent depuis là." },
       { high: { title: "Des faux positifs sont attendus", text: "Certaines règles correspondent aussi à des usages IT légitimes (un script de déploiement en PowerShell encodé, une astreinte en RDP la nuit). Cette page sert à trier, pas à alerter à l'aveugle." } },
+      { p: "Les événements sont conservés un an, quel que soit leur statut, puis supprimés." },
     ],
   },
   {
@@ -325,6 +326,7 @@ export default [
     body: [
       { p: "L'adresse demandée est celle par laquelle **le poste** joindra le serveur Vanitas (port 8443 par défaut), pas celle de ce tableau de bord. Le serveur n'accepte que du HTTPS." },
       { warn: { title: "Copier le token avec le bouton", text: "Un token retapé à la main ou un gabarit `<TOKEN>` collé par erreur se solde par un 401 « token invalide », alors même que l'installation du MSI a réussi. Le token devient inutilisable dès qu'un poste s'en sert." } },
+      { p: "La commande contient aussi l'empreinte de l'autorité de certification (`CAFINGERPRINT`). L'agent la compare à celle du serveur avant d'envoyer son token, et refuse de s'enrôler si elle manque ou diffère : il ne peut pas être détourné vers un faux serveur." },
       { p: "Le suivi affiche tout poste enrôlé depuis la génération du token : le tableau de bord ne sait pas quel poste a utilisé quel token. Si deux personnes enrôlent en même temps, les deux postes apparaissent." },
     ],
   },
@@ -360,7 +362,7 @@ export default [
     perm: "Lecture-écriture sur « terminal » — la lecture seule n'ouvre rien.",
     body: [
       { p: "La session s'exécute avec les droits du service de l'agent, c'est-à-dire **SYSTEM** : tout ce qui s'y tape s'exécute réellement, tout de suite. Une seule session peut être active à la fois sur un poste. L'ouverture passe par une commande comme une autre, récupérée par l'agent à son prochain contact (jusqu'à environ cinq minutes)." },
-      { high: { title: "Rien n'est discret ici", text: "Chaque session et chaque ligne qui y transite, sorties d'erreur comprises, sont enregistrées dans le journal **sans limite de durée**. À réserver au diagnostic qu'aucune autre page ne permet ; préférer une règle de conformité ou un déploiement, tracés et rejouables, pour tout le reste." } },
+      { high: { title: "Rien n'est discret ici", text: "Chaque session et chaque ligne qui y transite, sorties d'erreur comprises, sont enregistrées dans le journal **sans limite de durée**, avec le compte qui a tapé chaque commande. À réserver au diagnostic qu'aucune autre page ne permet ; préférer une règle de conformité ou un déploiement, tracés et rejouables, pour tout le reste." } },
       { p: "Quitter la fiche du poste puis y revenir ne rouvre pas l'ancienne session : il faut en ouvrir une nouvelle." },
     ],
   },

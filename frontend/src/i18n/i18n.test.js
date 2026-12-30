@@ -1,5 +1,12 @@
-import { describe, expect, it } from "vitest";
-import { DEFAULT_LANG, LANGUAGES, MESSAGES, formatStamp, localizedTable, normalizeLang, setCurrentLang, tr, translate } from "./core.js";
+import { beforeAll, describe, expect, it } from "vitest";
+import { DEFAULT_LANG, LANGUAGES, MESSAGES, formatStamp, loadLang, localizedTable, normalizeLang, setCurrentLang, tr, translate } from "./core.js";
+
+beforeAll(async () => {
+  // French comes from vitest.setup.js; a language not loaded yet never throws.
+  expect(Object.keys(MESSAGES)).toEqual(["fr"]);
+  expect(translate("en", "nav.settings")).toBe("nav.settings");
+  await loadLang("en");
+});
 
 describe("dictionaries", () => {
   it("every language has exactly the keys of the reference language", () => {

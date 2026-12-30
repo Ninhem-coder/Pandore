@@ -1,4 +1,4 @@
-/** English interface strings. Same keys as `fr.js` (enforced by `i18n.test.js`). */
+/** Interface strings — application shell, English. Same keys as `../fr/shell.js`. */
 export default {
   // Sidebar rail
   "nav.worlds": "Worlds",

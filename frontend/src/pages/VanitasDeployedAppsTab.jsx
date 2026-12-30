@@ -7,6 +7,7 @@ import { isErrorPayload, useVanitasAgents, useVanitasInstallerDeployments, useVa
 import { CVE_SEVERITY_COLORS } from "../theme.js";
 import { ConfirmButton, fmtDateTime, fmtRelative, hasVanitasAccess } from "./vanitasShared.jsx";
 import { localizedTable, tr } from "../i18n/core.js";
+import "../vanitas.css";
 
 const STATUS_LABEL = localizedTable("vdep.status", ["ok", "bad", "pending"]);
 const STATUS_ORDER = { bad: 0, pending: 1, ok: 2 };

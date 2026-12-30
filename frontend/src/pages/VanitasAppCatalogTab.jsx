@@ -5,6 +5,7 @@ import CopyButton from "../components/CopyButton.jsx";
 import { useVanitasInstallers } from "../hooks/useDashboardData.js";
 import { fmtBytes, fmtDateTime, fmtRelative, hasVanitasAccess } from "./vanitasShared.jsx";
 import { currentLocale, tr } from "../i18n/core.js";
+import "../vanitas.css";
 
 /**
  * "Vanitas" > Catalogue d'application (2026-09-09, retour de Nicolas — "je pensais faire en

@@ -1,15 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { LOCALES, STORAGE_KEY, normalizeLang, setCurrentLang, translate } from "./core.js";
+import { LOCALES, STORAGE_KEY, loadLang, normalizeLang, setCurrentLang, storedLang, translate } from "./core.js";
 
 const I18nContext = createContext(null);
 
 function readStoredLang() {
-  let code;
-  try {
-    code = normalizeLang(localStorage.getItem(STORAGE_KEY));
-  } catch {
-    code = normalizeLang(null);
-  }
+  const code = storedLang();
   setCurrentLang(code);
   return code;
 }
@@ -25,8 +20,13 @@ export function I18nProvider({ children }) {
     document.documentElement.lang = lang;
   }, [lang]);
 
-  const setLang = useCallback((next) => {
+  const setLang = useCallback(async (next) => {
     const code = normalizeLang(next);
+    try {
+      await loadLang(code);
+    } catch {
+      return; // Dictionary unreachable (server down): stay in the current language.
+    }
     setCurrentLang(code);
     setLangState(code);
     try {

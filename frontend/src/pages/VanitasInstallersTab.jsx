@@ -15,6 +15,7 @@ import CopyButton from "../components/CopyButton.jsx";
 import { ConfirmButton, VanitasWizardShell, fmtBytes, fmtDateTime, fmtRelative } from "./vanitasShared.jsx";
 import { currentLocale, localizedTable, tr } from "../i18n/core.js";
 import { trRich } from "../i18n/rich.jsx";
+import "../vanitas.css";
 
 // Même mapping EXACT que `backend/intune/packaging.py::_INSTALL_MODE_UI_FLAGS`/
 // `_msi_commands` (assistant de packaging Win32 de Pandore) — dupliqué ici en quelques lignes

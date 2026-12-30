@@ -1,4 +1,5 @@
-/** Every area of interface strings, merged by `core.js`. Generated list: one import per file. */
+/** Every French string, merged. Loaded on demand by `core.js`: one import per area. */
+import shellMessages from "./shell.js";
 import accountMessages from "./account.js";
 import alertsMessages from "./alerts.js";
 import appsMessages from "./apps.js";
@@ -18,4 +19,4 @@ import vanitasOverviewMessages from "./vanitasOverview.js";
 import vanitasSecurityMessages from "./vanitasSecurity.js";
 import vulnerabilitiesMessages from "./vulnerabilities.js";
 
-export default [accountMessages, alertsMessages, appsMessages, complianceMessages, devicesMessages, exportMessages, labelsMessages, overviewMessages, secureScoreMessages, vanitasMessages, vanitasActivityMessages, vanitasAdminMessages, vanitasAppsMessages, vanitasDeviceMessages, vanitasDocsMessages, vanitasOverviewMessages, vanitasSecurityMessages, vulnerabilitiesMessages];
+export default Object.assign({}, shellMessages, accountMessages, alertsMessages, appsMessages, complianceMessages, devicesMessages, exportMessages, labelsMessages, overviewMessages, secureScoreMessages, vanitasMessages, vanitasActivityMessages, vanitasAdminMessages, vanitasAppsMessages, vanitasDeviceMessages, vanitasDocsMessages, vanitasOverviewMessages, vanitasSecurityMessages, vulnerabilitiesMessages);

@@ -7,6 +7,7 @@ import { isErrorPayload, useVanitasAgents, useVanitasCveAvis } from "../hooks/us
 import { VanitasWizardShell, fmtDate, severityLabelFr, severityTone } from "./vanitasShared.jsx";
 import { CVE_SEVERITY_COLORS } from "../theme.js";
 import { currentLocale, tr } from "../i18n/core.js";
+import "../vanitas.css";
 
 const SEVERITY_ORDER = ["CRITICAL", "HIGH", "MEDIUM", "LOW"];
 // "Concerné" (bad) avant "Indéterminé" (warn) avant "Exclu" (good) — le plus urgent d'abord,

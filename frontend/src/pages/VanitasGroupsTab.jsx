@@ -4,6 +4,7 @@ import { isErrorPayload, useVanitasAgentVulnerabilities, useVanitasAgents, useVa
 import VanitasGroupDetail from "./VanitasGroupDetail.jsx";
 import { GroupRuleBuilder, summarizeGroupRules } from "./vanitasShared.jsx";
 import { currentLocale, tr } from "../i18n/core.js";
+import "../vanitas.css";
 
 function CreateGroupForm({ onCreated, onCancel }) {
   const [name, setName] = useState("");

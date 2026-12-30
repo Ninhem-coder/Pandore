@@ -6,6 +6,7 @@ import { ConfirmButton, VanitasWizardShell, VANITAS_MODULES, fmtDate } from "./v
 import { IconKey, IconLaptop, IconTerminal, IconUpload, IconShield, IconLayers, IconRadar } from "../components/icons.jsx";
 import { localizedTable, tr } from "../i18n/core.js";
 import { trRich } from "../i18n/rich.jsx";
+import "../vanitas.css";
 
 const LEVEL_LABELS = localizedTable("vpr.level", ["none", "read", "write"]);
 

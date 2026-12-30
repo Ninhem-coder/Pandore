@@ -31,6 +31,7 @@ import {
   toneVar,
 } from "./vanitasShared.jsx";
 import { tr } from "../i18n/core.js";
+import "../vanitas.css";
 
 // Connectivité en 3 états (refonte 2026-10-23) : la page mélangeait "silencieux" > 24 h (pastille)
 // et > 7 j (tuile). En ligne < 24 h (`isOnline`), hors ligne 24 h – 7 j, silencieux > 7 j / jamais vu.

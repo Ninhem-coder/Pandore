@@ -5,6 +5,7 @@ import { useVanitasAgentEol, useVanitasAgents, useVanitasInstallers } from "../h
 import { localizedTable, tr } from "../i18n/core.js";
 import { trRich } from "../i18n/rich.jsx";
 import { fmtDate } from "./vanitasShared.jsx";
+import "../vanitas.css";
 
 const TYPE_LABEL = localizedTable("veol.type", ["dotnet", "os", "software"]);
 
