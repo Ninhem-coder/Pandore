@@ -31,7 +31,8 @@ changes are listed under *Unreleased* until the first public version.
 - **Continuous integration**, on every push to `dev` and every pull request: a walk through every demo
   page in a browser (French and English), both servers started on empty data up to an enrolled
   endpoint, the Windows agent and its MSI, secret scanning of the whole history (Gitleaks and
-  TruffleHog) and dependency audits (also weekly).
+  TruffleHog), dependency audits including NuGet (npm audit, pip-audit, Trivy) and workflow
+  configuration checks (Checkov), also weekly.
 
 ### Changed
 

@@ -16,7 +16,7 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Both scanners are downloaded from their official releases, pinned by version and SHA-256. They read
+# Both secret scanners are downloaded from their official releases, pinned by version and SHA-256. They read
 # the whole history: a secret removed by a later commit is still public.
 jobs:
   gitleaks:
@@ -85,3 +85,50 @@ jobs:
       - name: pip-audit (Vanitas server)
         if: always()
         run: pipx run pip-audit -r endpoint-agent/server/requirements.lock
+
+  trivy:
+    name: Vulnerabilities (Trivy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERSION: "0.77.0"
+      SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      # The binary pinned by SHA-256, not the action: its tags were hijacked in March 2026
+      # (GHSA-69fq-xp46-6x23).
+      - name: Install Trivy
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/trivy.tar.gz" "https://github.com/aquasecurity/trivy/releases/download/v${VERSION}/trivy_${VERSION}_Linux-64bit.tar.gz"
+          echo "${SHA256}  $RUNNER_TEMP/trivy.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/trivy.tar.gz" -C "$RUNNER_TEMP" trivy
+      - name: List the agent's NuGet packages
+        # Trivy reads NuGet lock files, which the repository does not keep.
+        working-directory: endpoint-agent/agent
+        run: |
+          dotnet restore EndpointAgent -p:RestorePackagesWithLockFile=true -p:EnableWindowsTargeting=true
+          dotnet restore EndpointAgent.Tests -p:RestorePackagesWithLockFile=true -p:EnableWindowsTargeting=true
+      - name: Scan npm, Python and NuGet packages
+        run: >-
+          "$RUNNER_TEMP/trivy" fs . --scanners vuln --include-dev-deps
+          --file-patterns 'pip:requirements\.lock$'
+          --severity HIGH,CRITICAL --exit-code 1
+
+  checkov:
+    name: Workflow configuration (Checkov)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # The workflows are the only infrastructure code here; add frameworks with the first Dockerfile.
+      - run: pipx run checkov==3.4.15 --directory . --framework github_actions --compact --quiet

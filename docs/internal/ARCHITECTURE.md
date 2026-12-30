@@ -354,7 +354,9 @@ cd endpoint-agent/agent && dotnet test EndpointAgent.Tests/EndpointAgent.Tests.c
 - `ci.yml` (push `dev`/`main`, PR) : tests, build, parcours de la démo (`frontend/scripts/smoke-demo.mjs`,
   pages lues dans `Dashboard.jsx`), démarrage réel des deux serveurs (`.github/scripts/smoke_servers.py`,
   refuse de tourner sur des données existantes : l'essayer dans un clone), agent + MSI sous Windows.
-- `security.yml` (idem + lundi) : Gitleaks (`.gitleaks.toml`), TruffleHog, `npm audit`, `pip-audit`.
+- `security.yml` (idem + lundi) : Gitleaks (`.gitleaks.toml`), TruffleHog, `npm audit`, `pip-audit`,
+  Trivy (npm, pip et NuGet), Checkov (workflows seulement, seule infra du dépôt). Les audits de paquets
+  et Checkov ne sont pas requis pour merger.
 - **⚠️ Dépôt public = logs publics** : garder `--redact` (Gitleaks) et le filtre `jq` (TruffleHog).
 - **⚠️ Renommer un job requis** par la règle « Protect main » bloque toutes les PR.
 
