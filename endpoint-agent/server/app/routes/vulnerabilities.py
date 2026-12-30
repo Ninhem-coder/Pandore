@@ -19,8 +19,9 @@ from sqlalchemy.orm import Session
 
 from ..cve_matching import is_version_affected
 from ..db import get_db
-from ..models import Agent, CveFinding, InventorySnapshot
+from ..models import Agent, CveFinding, InstalledApp, InventorySnapshot
 from ..security import require_shell_token
+from ..snapshots import latest_snapshot_ids
 
 router = APIRouter(tags=["vulnerabilities"])
 
@@ -46,6 +47,44 @@ def _latest_snapshot(db: Session, agent_id: str) -> InventorySnapshot | None:
     )
 
 
+# Colonnes utiles d'un `CveFinding` — sans construire d'objet ORM par ligne (un produit très suivi
+# en compte des milliers).
+_FINDING_COLUMNS = (
+    CveFinding.cve_id,
+    CveFinding.cvss_score,
+    CveFinding.severity,
+    CveFinding.published,
+    CveFinding.version_start_including,
+    CveFinding.version_start_excluding,
+    CveFinding.version_end_including,
+    CveFinding.version_end_excluding,
+    CveFinding.exact_version,
+)
+
+
+def _findings_by_cve(db: Session, product_name: str) -> dict[str, list]:
+    by_cve: dict[str, list] = {}
+    for row in db.query(*_FINDING_COLUMNS).filter(CveFinding.product_name == product_name):
+        by_cve.setdefault(row.cve_id, []).append(row)
+    return by_cve
+
+
+def _affected_cves(findings_by_cve: dict[str, list], version: str | None) -> list[tuple]:
+    """`(cve_id, ligne de référence, version_affected)` pour une version installée, CVE écartées
+    exclues — règle décrite dans `vulnerabilities_for_snapshot`."""
+    results = []
+    for cve_id, rows in findings_by_cve.items():
+        verdicts = [is_version_affected(version, row) for row in rows]
+        if any(v is True for v in verdicts):
+            affected: bool | None = True
+        elif all(v is False for v in verdicts):
+            continue  # aucune condition connue ne s'applique à la version installée
+        else:
+            affected = None  # au moins une condition indéterminable, jamais tranché à tort
+        results.append((cve_id, rows[0], affected))  # cvss/sévérité/date identiques par cve_id
+    return results
+
+
 def vulnerabilities_for_snapshot(db: Session, snapshot: InventorySnapshot) -> list[VulnerabilityOut]:
     """Croise les apps d'un snapshot avec le cache CveFinding par nom de produit — réutilisée
     par l'endpoint de rafraîchissement manuel (même forme de résultat après un refresh).
@@ -68,22 +107,7 @@ def vulnerabilities_for_snapshot(db: Session, snapshot: InventorySnapshot) -> li
     code lui-même comme un risque réel)."""
     results: list[VulnerabilityOut] = []
     for app in snapshot.apps:
-        findings = db.query(CveFinding).filter(CveFinding.product_name == app.name).all()
-
-        by_cve: dict[str, list[CveFinding]] = {}
-        for finding in findings:
-            by_cve.setdefault(finding.cve_id, []).append(finding)
-
-        for cve_id, rows in by_cve.items():
-            verdicts = [is_version_affected(app.version, row) for row in rows]
-            if any(v is True for v in verdicts):
-                affected: bool | None = True
-            elif all(v is False for v in verdicts):
-                continue  # aucune condition connue ne s'applique à la version installée
-            else:
-                affected = None  # au moins une condition indéterminable, jamais tranché à tort
-
-            reference = rows[0]  # cvss/sévérité/date identiques pour un même cve_id
+        for cve_id, reference, affected in _affected_cves(_findings_by_cve(db, app.name), app.version):
             results.append(VulnerabilityOut(
                 product_name=app.name,
                 installed_version=app.version,
@@ -113,33 +137,34 @@ def get_top_vulnerabilities(
     """Top CVE les plus répandues sur le parc, jalon "Vue d'ensemble" (2026-09-06) — comptées
     par nombre d'AGENTS DISTINCTS affectés (pas par nombre de logiciels/versions concordantes) :
     une CVE qui touche 2 logiciels différents sur le même poste ne compte qu'une fois pour ce
-    poste. Réutilise `vulnerabilities_for_snapshot` (déjà dédupliquée par (produit, cve_id) et
-    déjà purgée des faux positifs de version, voir son docstring) sur le DERNIER snapshot de
-    chaque agent, agrégé ICI en mémoire — un calcul dédié en base (table de comptage
-    matérialisée) serait disproportionné à l'échelle visée par ce projet (une poignée d'agents,
-    recalculé à chaque appel plutôt qu'à chaque rafraîchissement de CVE)."""
-    agents = db.query(Agent).all()
+    poste. Même règle de version que `vulnerabilities_for_snapshot` (`_affected_cves`), sur le
+    DERNIER relevé de chaque agent, mais calculée une fois par couple (logiciel, version) et non
+    une fois par poste (audit du 2026-12-30 : 61 s pour 1 000 postes auparavant)."""
+    latest = latest_snapshot_ids(InventorySnapshot).subquery()
+    # name -> version -> postes
+    installed: dict[str, dict[str | None, set[str]]] = {}
+    for agent_id, name, version in db.query(latest.c.agent_id, InstalledApp.name, InstalledApp.version).join(
+        InstalledApp, InstalledApp.snapshot_id == latest.c.snapshot_id
+    ):
+        installed.setdefault(name, {}).setdefault(version, set()).add(agent_id)
+
     by_cve: dict[str, TopVulnerabilityOut] = {}
-    for agent in agents:
-        snapshot = _latest_snapshot(db, agent.id)
-        if snapshot is None:
-            continue
-        seen_this_agent: set[str] = set()
-        for v in vulnerabilities_for_snapshot(db, snapshot):
-            if v.cve_id in seen_this_agent:
-                continue
-            seen_this_agent.add(v.cve_id)
-            entry = by_cve.get(v.cve_id)
-            if entry is None:
-                by_cve[v.cve_id] = TopVulnerabilityOut(
-                    cve_id=v.cve_id,
-                    product_name=v.product_name,
-                    cvss_score=v.cvss_score,
-                    severity=v.severity,
-                    device_count=1,
-                )
-            else:
-                entry.device_count += 1
+    agents_by_cve: dict[str, set[str]] = {}
+    for name in sorted(installed):
+        findings = _findings_by_cve(db, name)
+        for version, agent_ids in installed[name].items():
+            for cve_id, reference, _affected in _affected_cves(findings, version):
+                agents_by_cve.setdefault(cve_id, set()).update(agent_ids)
+                if cve_id not in by_cve:
+                    by_cve[cve_id] = TopVulnerabilityOut(
+                        cve_id=cve_id,
+                        product_name=name,
+                        cvss_score=reference.cvss_score,
+                        severity=reference.severity,
+                        device_count=0,
+                    )
+    for cve_id, entry in by_cve.items():
+        entry.device_count = len(agents_by_cve[cve_id])
 
     ranked = sorted(by_cve.values(), key=lambda e: (-e.device_count, -(e.cvss_score or 0)))
     return ranked[:limit]

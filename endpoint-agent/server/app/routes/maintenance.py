@@ -32,6 +32,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
@@ -77,34 +78,33 @@ class PurgeHistoryOut(BaseModel):
 def purge_history(payload: PurgeHistoryIn, db: Session = Depends(get_db)) -> PurgeHistoryOut:
     cutoff = datetime.now(timezone.utc) - timedelta(days=payload.days)
 
-    old_compliance_snapshot_ids = [
-        row[0]
-        for row in db.query(ComplianceSnapshot.id).filter(ComplianceSnapshot.collected_at < cutoff).all()
-    ]
-    compliance_results_deleted = 0
-    if old_compliance_snapshot_ids:
-        compliance_results_deleted = (
-            db.query(ComplianceResult)
-            .filter(ComplianceResult.snapshot_id.in_(old_compliance_snapshot_ids))
-            .delete(synchronize_session=False)
+    # Sous-requêtes, jamais une liste d'ids Python (audit du 2026-12-30) : SQLite refuse plus de
+    # 32 766 paramètres par requête — au-delà, la purge échouait puis restait bloquée pour de bon,
+    # la quantité à supprimer ne faisant que croître.
+    compliance_results_deleted = (
+        db.query(ComplianceResult)
+        .filter(
+            ComplianceResult.snapshot_id.in_(
+                select(ComplianceSnapshot.id).where(ComplianceSnapshot.collected_at < cutoff)
+            )
         )
+        .delete(synchronize_session=False)
+    )
     compliance_snapshots_deleted = (
         db.query(ComplianceSnapshot)
         .filter(ComplianceSnapshot.collected_at < cutoff)
         .delete(synchronize_session=False)
     )
 
-    old_inventory_snapshot_ids = [
-        row[0]
-        for row in db.query(InventorySnapshot.id).filter(InventorySnapshot.collected_at < cutoff).all()
-    ]
-    installed_apps_deleted = 0
-    if old_inventory_snapshot_ids:
-        installed_apps_deleted = (
-            db.query(InstalledApp)
-            .filter(InstalledApp.snapshot_id.in_(old_inventory_snapshot_ids))
-            .delete(synchronize_session=False)
+    installed_apps_deleted = (
+        db.query(InstalledApp)
+        .filter(
+            InstalledApp.snapshot_id.in_(
+                select(InventorySnapshot.id).where(InventorySnapshot.collected_at < cutoff)
+            )
         )
+        .delete(synchronize_session=False)
+    )
     inventory_snapshots_deleted = (
         db.query(InventorySnapshot)
         .filter(InventorySnapshot.collected_at < cutoff)

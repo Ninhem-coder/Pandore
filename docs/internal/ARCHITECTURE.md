@@ -252,6 +252,10 @@ flowchart LR
 
 ### Serveur Vanitas
 
+- **Contenu des commandes masqué selon le profil** (2026-12-30, `routers/vanitas.py::
+  _mask_command_content`) : toute route Pandore renvoyant le résultat ou les paramètres d'une
+  commande doit passer par là — sinon le journal Security (`fetch_event_log`) fuit vers des
+  profils sans `activites_suspectes`.
 - **Routes agent** : mTLS (`get_current_agent`, CN du certificat = agent_id), + vérification de
   **révocation** (`RevokedCertificate`, table séparée qui survit à la suppression de l'agent).
 - **Routes dashboard** : `require_shell_token` (secret partagé `X-Shell-Token`, attaché par
@@ -279,6 +283,9 @@ flowchart LR
     --autogenerate -m "…"`, relire le fichier généré, il s'applique au prochain démarrage.
   - `ALEMBIC_DATABASE_URL` : override d'URL pour l'outillage/les tests. `render_as_batch=True`
     (obligatoire SQLite). Voir `endpoint-agent/server/alembic/README.md`.
+- **Dernier relevé par poste = `app/snapshots.py::latest_snapshot_ids`** (2026-12-30), jamais une
+  requête par agent dans une boucle ; et jamais `IN (<liste d'ids Python>)` sur un volume non
+  borné (SQLite plafonne à 32 766 paramètres) : une sous-requête.
 - **Absence de FK appliquée** : `PRAGMA foreign_keys` jamais activé — les cascades voulues sont des
   relations ORM (`cascade="all, delete-orphan"`), les liens « qui doivent survivre » sont des
   colonnes indexées nues (audit : `ShellSession`, `ComplianceResult.rule_id`, `AuditEvent`).
@@ -308,14 +315,14 @@ design** (couleur, police, rayon, surface, icône) — ne rien improviser si la 
 
 ```bash
 # Backend Pandore
-cd backend && .venv/Scripts/python.exe -m pytest tests/ -q          # 86 tests
+cd backend && .venv/Scripts/python.exe -m pytest tests/ -q          # 92 tests
 
 # Frontend
 cd frontend && npx vite build                                       # build
 cd frontend && npx vitest run                                       # 140 tests
 
 # Serveur Vanitas
-cd endpoint-agent/server && .venv/Scripts/python.exe -m pytest tests/ -q   # 65 tests
+cd endpoint-agent/server && .venv/Scripts/python.exe -m pytest tests/ -q   # 73 tests
 cd endpoint-agent/server && .venv/Scripts/python.exe scripts/run_server.py # lancer (TLS/mTLS)
 
 # Agent .NET

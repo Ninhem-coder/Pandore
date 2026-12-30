@@ -13,13 +13,15 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from .. import audit
 from ..db import get_db
 from ..group_membership import group_ids_for_agents
-from ..models import Agent, AgentGroupMembership, DeviceGroup, InventorySnapshot, RevokedCertificate
+from ..models import Agent, AgentGroupMembership, DeviceGroup, InstalledApp, InventorySnapshot, RevokedCertificate
 from ..security import get_actor, require_shell_token
+from ..snapshots import latest_snapshot_ids
 
 router = APIRouter(tags=["agents"])
 
@@ -91,16 +93,22 @@ def list_agents(
 ) -> list[AgentSummary]:
     agents = db.query(Agent).order_by(Agent.hostname).all()
     group_ids_by_agent = group_ids_for_agents(db, agents)
+    latest = latest_snapshot_ids(InventorySnapshot).subquery()
+    apps_count = dict(
+        db.query(latest.c.agent_id, func.count(InstalledApp.id))
+        .join(InstalledApp, InstalledApp.snapshot_id == latest.c.snapshot_id)
+        .group_by(latest.c.agent_id)
+        .all()
+    )
     result = []
     for agent in agents:
-        snapshot = _latest_snapshot(db, agent.id)
         result.append(
             AgentSummary(
                 id=agent.id,
                 hostname=agent.hostname,
                 enrolled_at=agent.enrolled_at,
                 last_seen=agent.last_seen,
-                apps_count=len(snapshot.apps) if snapshot else 0,
+                apps_count=apps_count.get(agent.id, 0),
                 cert_serial=agent.cert_serial,
                 cert_not_after=agent.cert_not_after,
                 agent_version=agent.agent_version,

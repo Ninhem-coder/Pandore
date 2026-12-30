@@ -32,6 +32,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy.orm import Session
 
 from .models import Agent, AgentGroupMembership, DeviceGroup, DeviceGroupLink, InventorySnapshot
+from .snapshots import latest_snapshot_ids
 
 FIELDS = ("hostname", "os", "status", "agent_version")
 OPERATORS = ("contains", "not_contains", "equals", "not_equals", "glob", "not_glob")
@@ -86,19 +87,15 @@ def _is_online(agent: Agent) -> bool:
     return (datetime.now(timezone.utc) - last_seen) < timedelta(hours=ONLINE_THRESHOLD_HOURS)
 
 
-def _latest_os_by_agent(db: Session) -> dict[str, str]:
-    """Dernier `os_caption` connu par agent — UN SEUL passage sur `inventory_snapshots` (trié
-    par agent puis date décroissante), jamais une requête par agent (N+1)."""
-    rows = (
-        db.query(InventorySnapshot.agent_id, InventorySnapshot.os_caption, InventorySnapshot.collected_at)
-        .order_by(InventorySnapshot.agent_id, InventorySnapshot.collected_at.desc())
-        .all()
+def _latest_os_by_agent(db: Session, agents: list[Agent]) -> dict[str, str]:
+    """Dernier `os_caption` connu par agent, en UNE requête. Limitée au poste demandé quand il est
+    seul : chaque agent interroge sa politique de patch à son propre rythme, relire l'historique
+    de tout le parc à chaque appel ne tenait pas à l'échelle."""
+    latest = latest_snapshot_ids(InventorySnapshot, agents[0].id if len(agents) == 1 else None).subquery()
+    rows = db.query(InventorySnapshot.agent_id, InventorySnapshot.os_caption).join(
+        latest, InventorySnapshot.id == latest.c.snapshot_id
     )
-    latest: dict[str, str] = {}
-    for agent_id, os_caption, _collected_at in rows:
-        if agent_id not in latest:
-            latest[agent_id] = os_caption or ""
-    return latest
+    return {agent_id: os_caption or "" for agent_id, os_caption in rows}
 
 
 def _condition_matches(actual: str, operator: str, target: str) -> bool:
@@ -127,7 +124,7 @@ def agents_matching_rules(db: Session, rules: dict, all_agents: list[Agent] | No
     conditions = rules.get("conditions", [])
     if not conditions:
         return []
-    os_by_agent = _latest_os_by_agent(db) if any(c["field"] == "os" for c in conditions) else {}
+    os_by_agent = _latest_os_by_agent(db, agents) if any(c["field"] == "os" for c in conditions) else {}
     matched = []
     for agent in agents:
         values = {

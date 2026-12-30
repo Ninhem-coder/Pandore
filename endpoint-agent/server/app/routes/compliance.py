@@ -17,12 +17,14 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from .. import audit
 from ..db import get_db
 from ..models import Agent, ComplianceResult, ComplianceRule, ComplianceSnapshot
 from ..security import get_actor, get_current_agent, require_shell_token
+from ..snapshots import latest_snapshot_ids
 
 router = APIRouter(tags=["compliance"])
 
@@ -177,30 +179,34 @@ class RuleFleetSummaryOut(BaseModel):
 )
 def get_compliance_summary(db: Session = Depends(get_db)) -> list[RuleFleetSummaryOut]:
     """Agrégat fleet-wide par règle, classé par impact (le plus de postes en échec en premier)
-    — même motif que `vulnerabilities.py::get_top_vulnerabilities` : itère les agents, prend le
-    dernier snapshot de chacun, agrège en mémoire plutôt qu'une table matérialisée dédiée
-    (disproportionné à l'échelle de ce projet)."""
-    agents = db.query(Agent).all()
+    — une seule requête sur le dernier relevé de chaque poste (`snapshots.py`)."""
+    latest = latest_snapshot_ids(ComplianceSnapshot).subquery()
+    rows = (
+        db.query(
+            ComplianceResult.rule_id,
+            ComplianceResult.compliant,
+            func.max(ComplianceResult.rule_name),
+            func.count(ComplianceResult.id),
+        )
+        .join(latest, ComplianceResult.snapshot_id == latest.c.snapshot_id)
+        .group_by(ComplianceResult.rule_id, ComplianceResult.compliant)
+        .all()
+    )
     by_rule: dict[str, RuleFleetSummaryOut] = {}
-
-    for agent in agents:
-        snapshot = _latest_snapshot(db, agent.id)
-        if snapshot is None:
-            continue
-        for r in snapshot.results:
-            entry = by_rule.get(r.rule_id)
-            if entry is None:
-                entry = RuleFleetSummaryOut(
-                    rule_id=r.rule_id, rule_name=r.rule_name,
-                    compliant_count=0, non_compliant_count=0, error_count=0,
-                )
-                by_rule[r.rule_id] = entry
-            if r.compliant is None:
-                entry.error_count += 1
-            elif r.compliant:
-                entry.compliant_count += 1
-            else:
-                entry.non_compliant_count += 1
+    for rule_id, compliant, rule_name, count in rows:
+        entry = by_rule.setdefault(
+            rule_id,
+            RuleFleetSummaryOut(
+                rule_id=rule_id, rule_name=rule_name,
+                compliant_count=0, non_compliant_count=0, error_count=0,
+            ),
+        )
+        if compliant is None:
+            entry.error_count = count
+        elif compliant:
+            entry.compliant_count = count
+        else:
+            entry.non_compliant_count = count
 
     return sorted(by_rule.values(), key=lambda e: (-e.non_compliant_count, -e.error_count))
 

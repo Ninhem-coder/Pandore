@@ -137,6 +137,15 @@ changes are listed under *Unreleased* until the first public version.
 
 ### Fixed
 
+- **Vanitas profiles**: creating a profile or changing its permissions failed with a server error.
+- **Security**: the Windows Security log extracted from an endpoint was readable from the activity
+  log and the command history without the "suspicious activity" permission; command results and
+  parameters are now hidden from profiles that lack the matching module.
+- **Security**: resetting an account's password now closes its open sessions.
+- **Vanitas at scale**: fleet-wide queries no longer run once per endpoint (top vulnerabilities on a
+  synthetic 1,000-endpoint database: 61 s to 0.45 s); history purge no longer fails past about
+  32,000 snapshots; an NVD error skips one product instead of cancelling the whole cycle.
+- The API no longer freezes while alert e-mails are sent or endoflife.date is slow to answer.
 - Vanitas file sizes were always shown in GB ("0.0 GB" for a 5 MB installer); they now use
   KB, MB or GB depending on the size.
 - Demo mode: command ids were only unique per endpoint, so the fleet-wide command lists

@@ -3,14 +3,22 @@ identifiant CPE NVD (vendor, product) — jamais présenté comme une certitude 
 ambigu reste "non rapproché" plutôt que de deviner (même philosophie que le rapprochement
 ANSSI/CERT-FR déjà en production sur le dashboard DSI, voir le plan du jalon 2).
 """
+import logging
 import re
 from datetime import datetime
 
-from sqlalchemy import delete, func, select
+import httpx
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from . import nvd_client
 from .models import CveFinding, InstalledApp, InventorySnapshot, ProductCpeMatch
+from .snapshots import latest_snapshot_ids
+
+logger = logging.getLogger(__name__)
+
+# NVD injoignable : inutile d'enchaîner un timeout par logiciel du parc, le prochain cycle reprendra.
+_MAX_CONSECUTIVE_FAILURES = 5
 
 _NOISE_TOKENS = {
     "x64", "x86", "64", "32", "bit", "edition", "version", "for", "windows",
@@ -75,37 +83,25 @@ def _parse_published(value: str | None) -> datetime | None:
         return None
 
 
-def _latest_snapshot_id_per_agent(db: Session) -> list[int]:
-    """Le dernier snapshot de CHAQUE agent (pas tout l'historique) — on ne matche jamais sur
-    une version d'app qui n'est plus installée."""
-    latest = (
-        select(InventorySnapshot.agent_id, func.max(InventorySnapshot.collected_at).label("max_at"))
-        .group_by(InventorySnapshot.agent_id)
-        .subquery()
-    )
-    rows = db.execute(
-        select(InventorySnapshot.id).join(
-            latest,
-            (InventorySnapshot.agent_id == latest.c.agent_id)
-            & (InventorySnapshot.collected_at == latest.c.max_at),
+def _installed_product_names(db: Session) -> list[str]:
+    """Logiciels du dernier relevé de CHAQUE agent (pas tout l'historique) — on ne matche jamais
+    sur une app qui n'est plus installée."""
+    latest = latest_snapshot_ids(InventorySnapshot).subquery()
+    return list(
+        db.scalars(
+            select(InstalledApp.name).join(latest, InstalledApp.snapshot_id == latest.c.snapshot_id).distinct()
         )
-    ).scalars().all()
-    return list(rows)
-
-
-def _distinct_product_names(db: Session, snapshot_ids: list[int]) -> list[str]:
-    if not snapshot_ids:
-        return []
-    rows = db.execute(
-        select(InstalledApp.name).where(InstalledApp.snapshot_id.in_(snapshot_ids)).distinct()
-    ).scalars().all()
-    return list(rows)
+    )
 
 
 async def refresh_products(db: Session, product_names: list[str]) -> None:
     """Matche les noms jamais vus, puis refetch les CVE de TOUS les produits déjà matchés
     parmi `product_names` (nouveaux ET anciens — un produit déjà matché peut avoir de
-    nouvelles CVE publiées depuis le dernier passage)."""
+    nouvelles CVE publiées depuis le dernier passage).
+
+    Enregistré produit par produit (audit du 2026-12-30) : une erreur NVD fait sauter CE produit,
+    dont les CVE déjà connues sont gardées, sans annuler le reste du cycle."""
+    failures = 0
     distinct_names = sorted({n for n in product_names if n})
     if not distinct_names:
         return
@@ -119,10 +115,19 @@ async def refresh_products(db: Session, product_names: list[str]) -> None:
     for name in distinct_names:
         if name in already_cached:
             continue
-        match = await match_product_to_cpe(name)
+        try:
+            match = await match_product_to_cpe(name)
+        except (httpx.HTTPError, ValueError) as exc:
+            failures += 1
+            logger.warning("NVD : recherche de « %s » impossible (%s).", name, exc)
+            if failures >= _MAX_CONSECUTIVE_FAILURES:
+                logger.warning("NVD indisponible, reprise au prochain cycle.")
+                return
+            continue
+        failures = 0
         vendor, product = match if match else (None, None)
         db.add(ProductCpeMatch(product_name=name, cpe_vendor=vendor, cpe_product=product))
-    db.commit()
+        db.commit()
 
     matched = db.execute(
         select(ProductCpeMatch).where(
@@ -132,7 +137,16 @@ async def refresh_products(db: Session, product_names: list[str]) -> None:
     ).scalars().all()
 
     for entry in matched:
-        findings = await nvd_client.fetch_cves_for_cpe(entry.cpe_vendor, entry.cpe_product)
+        try:
+            findings = await nvd_client.fetch_cves_for_cpe(entry.cpe_vendor, entry.cpe_product)
+        except (httpx.HTTPError, ValueError) as exc:
+            failures += 1
+            logger.warning("NVD : CVE de « %s » non rafraîchies (%s).", entry.product_name, exc)
+            if failures >= _MAX_CONSECUTIVE_FAILURES:
+                logger.warning("NVD indisponible, reprise au prochain cycle.")
+                return
+            continue
+        failures = 0
         db.execute(delete(CveFinding).where(CveFinding.product_name == entry.product_name))
         db.add_all(
             CveFinding(
@@ -154,8 +168,7 @@ async def refresh_products(db: Session, product_names: list[str]) -> None:
 
 async def refresh_fleet(db: Session) -> None:
     """Rafraîchit tous les agents — le cycle automatique périodique."""
-    names = _distinct_product_names(db, _latest_snapshot_id_per_agent(db))
-    await refresh_products(db, names)
+    await refresh_products(db, _installed_product_names(db))
 
 
 def _version_tuple(version: str) -> tuple[int, ...] | None:

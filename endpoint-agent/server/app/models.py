@@ -9,7 +9,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.types import TypeDecorator
 
@@ -140,6 +140,8 @@ class InventorySnapshot(Base):
     """Un envoi d'inventaire par un agent. Le dernier snapshot d'un agent fait foi."""
 
     __tablename__ = "inventory_snapshots"
+    # Recherche du dernier relevé par poste — voir snapshots.py.
+    __table_args__ = (Index("ix_inventory_snapshots_agent_collected", "agent_id", "collected_at"),)
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     agent_id: Mapped[str] = mapped_column(String(32), ForeignKey("agents.id"), index=True)
@@ -461,6 +463,7 @@ class ComplianceSnapshot(Base):
     ("compliance_check") — les deux appellent le même `ComplianceRunner.RunNowAsync`."""
 
     __tablename__ = "compliance_snapshots"
+    __table_args__ = (Index("ix_compliance_snapshots_agent_collected", "agent_id", "collected_at"),)
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     agent_id: Mapped[str] = mapped_column(String(32), ForeignKey("agents.id"), index=True)
