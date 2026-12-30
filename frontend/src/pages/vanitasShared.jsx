@@ -367,7 +367,7 @@ export function compareVersions(a, b) {
  * trois). Sert à signaler un poste en retard sur le CODE SOURCE même si aucun paquet n'a encore
  * été uploadé dans le catalogue Vanitas ("Applications") — le catalogue reste le seul moyen de
  * PUSHER réellement une mise à jour, cette constante ne fait qu'informer. */
-export const LATEST_AGENT_VERSION = "1.2.1";
+export const LATEST_AGENT_VERSION = "1.3.0";
 
 export function isOnline(agent) {
   return Boolean(agent?.last_seen) && (Date.now() - new Date(agent.last_seen).getTime()) / 3_600_000 < 24;

@@ -142,6 +142,17 @@ changes are listed under *Unreleased* until the first public version.
   log and the command history without the "suspicious activity" permission; command results and
   parameters are now hidden from profiles that lack the matching module.
 - **Security**: resetting an account's password now closes its open sessions.
+- **Security (agent 1.3.0)**: enrollment requires the fingerprint of the Vanitas CA (`CAFINGERPRINT`,
+  included in the install command) and checks the server against it before sending the token. Pushed
+  agent updates must be signed by a publisher trusted on the endpoint.
+- **Agent updates** no longer reset the server address to `https://localhost:8443`, and the MSI now
+  embeds its cabinet: a pushed update only carried the `.msi`, without the files to install.
+- **Remote terminal**: each command records the account that typed it.
+- **Login**: failures are counted per address and username, so one user's mistakes no longer lock
+  out everyone behind the same proxy; a higher limit per address remains.
+- **Suspicious activity** is now deleted after one year (`VANITAS_SUSPICIOUS_RETENTION_DAYS`).
+- **Lighter first load**: only the active language is downloaded, and Vanitas styles load with the
+  Vanitas pages.
 - **Vanitas at scale**: fleet-wide queries no longer run once per endpoint (top vulnerabilities on a
   synthetic 1,000-endpoint database: 61 s to 0.45 s); history purge no longer fails past about
   32,000 snapshots; an NVD error skips one product instead of cancelling the whole cycle.

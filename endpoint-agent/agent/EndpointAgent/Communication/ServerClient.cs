@@ -4,6 +4,7 @@ using System.Security.Cryptography.X509Certificates;
 using EndpointAgent.Configuration;
 using EndpointAgent.Detection;
 using EndpointAgent.Inventory;
+using EndpointAgent.Security;
 using Microsoft.Extensions.Options;
 
 namespace EndpointAgent.Communication;
@@ -33,25 +34,26 @@ public sealed class ServerClient
     }
 
     /// <summary>
-    /// Premier enrôlement : aucun certificat agent n'existe encore, et le certificat de la CA
-    /// n'a lui non plus jamais été vu par cette machine — la validation du certificat SERVEUR
-    /// est donc délibérément permissive à CET appel précis. La confiance initiale repose sur le
-    /// token d'enrôlement à usage unique (transmis hors bande, jalon 1), pas sur la chaîne TLS.
-    /// Toute requête suivante (inventaire, renouvellement) valide strictement le serveur contre
-    /// la CA reçue ici — limite connue et acceptée du bootstrap, du même ordre que la confiance
-    /// au premier contact (TOFU) d'un client SSH.
+    /// Premier enrôlement, en deux temps (2026-12-30) : le certificat de la CA, jamais vu par cette
+    /// machine, est d'abord téléchargé puis comparé à <paramref name="caFingerprint"/>, reçue à
+    /// l'installation (<see cref="CaPin"/>). C'est le SEUL appel qui accepte n'importe quel
+    /// certificat serveur, et il ne transporte rien de secret : le token ne part qu'ensuite, vers
+    /// un serveur validé par cette CA comme pour toute autre requête.
     /// </summary>
-    public async Task<EnrollResult> EnrollAsync(string enrollmentToken, string hostname, CancellationToken cancellationToken)
+    public async Task<EnrollResult> EnrollAsync(
+        string enrollmentToken, string? caFingerprint, string hostname, CancellationToken cancellationToken)
     {
+        CaPin.Normalize(caFingerprint); // refus immédiat, avant tout appel réseau
         _logger.LogInformation("Enrôlement auprès de {ServerUrl}...", _config.ServerUrl);
+
+        var caPem = await DownloadCaCertificateAsync(cancellationToken);
+        using var caCert = X509Certificate2.CreateFromPem(caPem);
+        CaPin.EnsureMatches(caCert, caFingerprint);
 
         var (privateKey, csrPem) = CertificateStore.GenerateKeyAndCsr();
         try
         {
-            using var handler = new HttpClientHandler
-            {
-                ServerCertificateCustomValidationCallback = (_, _, _, _) => true,
-            };
+            using var handler = CreateValidatingHandler(caCert);
             using var client = CreateClient(handler);
 
             var response = await client.PostAsJsonAsync(
@@ -64,7 +66,7 @@ public sealed class ServerClient
                 ?? throw new InvalidOperationException("Réponse d'enrôlement vide ou invalide.");
 
             CertificateStore.ImportCertificate(privateKey, payload.certificate_pem);
-            CertificateStore.SaveCaCertificate(payload.ca_certificate_pem);
+            CertificateStore.SaveCaCertificate(caPem); // celle vérifiée ci-dessus, pas celle de la réponse
 
             return new EnrollResult(payload.agent_id);
         }
@@ -72,6 +74,18 @@ public sealed class ServerClient
         {
             privateKey.Dispose();
         }
+    }
+
+    private async Task<string> DownloadCaCertificateAsync(CancellationToken cancellationToken)
+    {
+        using var handler = new HttpClientHandler
+        {
+            ServerCertificateCustomValidationCallback = (_, _, _, _) => true,
+        };
+        using var client = CreateClient(handler);
+        using var response = await client.GetAsync("/ca", cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadAsStringAsync(cancellationToken);
     }
 
     /// <summary>Renouvelle le certificat de l'agent (même clé, nouveau certificat) — authentifié
@@ -458,9 +472,16 @@ public sealed class ServerClient
     /// seule la vérification côté agent manquait, aucun changement serveur nécessaire.</summary>
     private HttpClientHandler CreateAuthenticatedHandler(X509Certificate2 clientCert)
     {
-        var caCert = CertificateStore.LoadCaCertificate();
-        var handler = new HttpClientHandler();
+        var handler = CreateValidatingHandler(CertificateStore.LoadCaCertificate());
         handler.ClientCertificates.Add(clientCert);
+        return handler;
+    }
+
+    /// <summary>Validation stricte du serveur seule, sans certificat client — tout ce que
+    /// l'enrôlement peut présenter.</summary>
+    private HttpClientHandler CreateValidatingHandler(X509Certificate2 caCert)
+    {
+        var handler = new HttpClientHandler();
         handler.ServerCertificateCustomValidationCallback = (request, presentedCert, _, _) =>
         {
             if (presentedCert is null)

@@ -260,6 +260,9 @@ if (args.Contains("--enroll"))
     var tokenArg = args.FirstOrDefault(a => a.StartsWith("--token=", StringComparison.Ordinal));
     var enrollmentToken = tokenArg is not null ? tokenArg["--token=".Length..] : config.EnrollmentToken;
 
+    var fingerprintArg = args.FirstOrDefault(a => a.StartsWith("--ca-fingerprint=", StringComparison.Ordinal));
+    var caFingerprint = fingerprintArg is not null ? fingerprintArg["--ca-fingerprint=".Length..] : config.CaFingerprint;
+
     if (string.IsNullOrWhiteSpace(config.ServerUrl))
     {
         Console.Error.WriteLine("Agent:ServerUrl n'est pas renseigné dans appsettings.json.");
@@ -275,7 +278,7 @@ if (args.Contains("--enroll"))
 
     try
     {
-        var result = await serverClient.EnrollAsync(enrollmentToken, Environment.MachineName, CancellationToken.None);
+        var result = await serverClient.EnrollAsync(enrollmentToken, caFingerprint, Environment.MachineName, CancellationToken.None);
         Console.WriteLine($"Enrôlé avec succès. AgentId = {result.AgentId}");
         return 0;
     }

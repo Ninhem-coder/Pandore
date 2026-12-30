@@ -72,7 +72,15 @@ Used by the Vanitas alert jobs. E-mails are skipped (and logged) while `SMTP_HOS
 | `VANITAS_ALERT_STALE_HOURS` | `12` | An agent silent for longer triggers an alert |
 | `VANITAS_ALERT_CERT_WARNING_DAYS` | `30` | Alert this many days before an agent certificate expires |
 | `VANITAS_PURGE_RETENTION_DAYS` | `90` | Retention of Vanitas history |
+| `VANITAS_SUSPICIOUS_RETENTION_DAYS` | `365` | Retention of suspicious activity events, whatever their status (90 minimum) |
 | `VANITAS_PURGE_CHECK_SECONDS` | `86400` | Purge interval |
+
+### Behind a reverse proxy
+
+Failed logins are limited per address and username (10) and per address (30) over five minutes. The
+address comes from `X-Forwarded-For` when the proxy runs on the same machine. For a proxy on another
+machine, set uvicorn's `FORWARDED_ALLOW_IPS` environment variable to the proxy's address before
+starting the API; otherwise every user shares the proxy's address and the 30-failure limit.
 
 ### Application packaging (optional)
 
@@ -98,12 +106,14 @@ Template: [`endpoint-agent/server/.env.example`](../endpoint-agent/server/.env.e
 
 The agent reads `appsettings.json` (installed next to the executable) and environment variables
 using the .NET convention `Agent__<Key>`. The MSI sets `Agent__ServerUrl` and
-`Agent__EnrollmentToken` from its `SERVERURL` and `ENROLLMENTTOKEN` properties.
+`Agent__EnrollmentToken` and `Agent__CaFingerprint` from its `SERVERURL`, `ENROLLMENTTOKEN` and
+`CAFINGERPRINT` properties. An upgrade without `SERVERURL` keeps the address already configured.
 
 | Key | Default | Description |
 |---|---|---|
 | `ServerUrl` | `https://localhost:8443` | Vanitas server URL |
 | `EnrollmentToken` | empty | One-time enrollment token (only used on first start) |
+| `CaFingerprint` | empty | SHA-256 of the Vanitas CA certificate; enrollment is refused if it is missing or does not match the server |
 | `CollectionIntervalHours` | `6` | Inventory collection interval |
 | `CommandPollIntervalMinutes` | `5` | How often pending commands are fetched |
 | `ComplianceCheckIntervalHours` | `6` | Compliance rule execution interval |

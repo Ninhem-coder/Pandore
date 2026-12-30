@@ -157,14 +157,17 @@ flowchart LR
   liées. Génériques réutilisables : `.cve-table-wrap`/`.cve-device-table`/`.cve-cell-name`/
   `.cve-mono`/`.cve-small`, `.vuln-meta-*`, `.empty`, `.error-note`, `.card`/`.card-head`/
   `.card-note`, `.strip`/`.strip-item` (via `SummaryCard.jsx`).
-- **⚠️ Avant d'ajouter une règle CSS en fin de `styles.css` (16000+ lignes), grep le sélecteur
+- **⚠️ Avant d'ajouter une règle CSS en fin de `styles.css` ou `vanitas.css`, grep le sélecteur
   d'abord** — une classe générique redéfinie plus bas écrase TOUTES les pages (cascade, spécificité
   égale). Pour surcharger dans un seul contexte, scoper (`.wizard-shell .filter-input { … }`).
+- **Deux feuilles de style (2026-12-30)** : `styles.css` (chargée d'emblée : coquille, Pandore,
+  sidebar Vanitas) et `vanitas.css`, importée par chaque `pages/Vanitas*Tab.jsx`. Une règle propre
+  aux pages Vanitas va dans `vanitas.css` ; une nouvelle page Vanitas doit l'importer.
 - **`NAV_TREE`** (structure sidebar) vit dans `components/Sidebar.jsx` (Pandore) /
   `components/VanitasSidebar.jsx` (Vanitas), PAS dans `navigation.js` (qui n'a que
   `resolveSearchTab`/`bumpSearchNav`/`bumpVanitasNav`).
 - **Langue de l'interface (FR/EN, 2026-10-22)** : `frontend/src/i18n/` — dictionnaires plats
-  `fr.js` (référence) / `en.js`, `core.js` (fonctions pures `translate`, `formatStamp`,
+  `messages/fr/` (référence) / `messages/en/`, seule la langue active est téléchargée (`loadLang`), `core.js` (fonctions pures `translate`, `formatStamp`,
   `LANGUAGES`), `I18nContext.jsx` (`useI18n()` → `{ lang, locale, setLang, t }`, choix gardé en
   `localStorage` `pandore.lang` + reflété sur `<html lang>`). Tout NOUVEAU texte affiché passe par
   `t("clé")` avec la clé ajoutée dans LES DEUX dictionnaires (`i18n.test.js` échoue sinon) ;
@@ -180,7 +183,7 @@ flowchart LR
   balisage : `trRich(key, { n: <strong>{n}</strong> })` (`i18n/rich.jsx`). Les catégories internes
   ("Non conforme", "Erreur"… de `SEVERITY`/`FAILING_CATEGORIES`) RESTENT des identifiants en
   français : traduire à l'affichage via `categoryLabel()` (theme.js). Dictionnaires par zone dans
-  `i18n/messages/<zone>.js` (`{ fr, en }` côte à côte), listés par `messages/index.js`.
+  `i18n/messages/{fr,en}/<zone>.js`, listés par l'`index.js` de chaque langue.
   Tri dans Vanitas : TOUJOURS `components/SortMenu.jsx` (bouton « Trié par » + menu, critères
   `{ value, label, hint, dir }` où `dir` = ordre naturel du critère ; la page garde son comparateur
   « naturel » et l'inverse si le sens choisi diffère) — jamais un `<select>` natif.
@@ -243,8 +246,9 @@ flowchart LR
   `SESSION_COOKIE_SECURE` (false par défaut, HTTP local).
 - **Dépendances de gate** : `require_admin`, `require_vanitas_read(module)`,
   `require_vanitas_write(module)`, `require_vanitas_any` (admin bypasse tout).
-- **Durcissements (2026-09-12)** : anti-bruteforce login par IP (`auth/throttle.py`, 10 échecs/
-  5 min → verrou 5 min, 429) ; en-têtes de sécurité sur toutes les réponses (`nosniff`,
+- **Durcissements (2026-09-12)** : anti-bruteforce login (`auth/throttle.py`, sur 5 min : 10 échecs
+  par couple IP + identifiant, 30 par IP → verrou 5 min, 429 ; IP réelle derrière un proxy distant =
+  `FORWARDED_ALLOW_IPS` d'uvicorn) ; en-têtes de sécurité sur toutes les réponses (`nosniff`,
   `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`). Login : argon2 tourne toujours (hash
   leurre `DUMMY_HASH` si identifiant inconnu — anti-timing).
 - Gestion des comptes : self-service `PUT /api/auth/me` (tout rôle) + admin
@@ -264,6 +268,15 @@ flowchart LR
   `GET /agents`/`queue_command`/`DELETE /agents` étaient sans auth → RCE SYSTEM possible).
 - **Tokens d'enrôlement** : usage unique, jamais stockés en clair (SHA-256), consommation atomique
   (`UPDATE … WHERE used_at IS NULL`).
+- **Empreinte de la CA à l'enrôlement** (agent 1.3.0, `Security/CaPin.cs`) : `GET /ca` est le seul
+  appel sans validation TLS ; la CA est comparée à `CAFINGERPRINT` avant l'envoi du token.
+- **MSI de mise à jour signé** : refusé par le serveur s'il ne porte aucune signature
+  (`routes/agent_package.py`), puis vérifié par l'agent (`Security/AuthenticodeVerifier.cs` :
+  WinVerifyTrust + signataire dans `LocalMachine\TrustedPublisher`).
+- **⚠️ Cab embarqué** (`<MediaTemplate EmbedCab="yes" />`) : à garder, la mise à jour poussée n'envoie
+  que le `.msi` et l'ancienne version est retirée avant la copie des fichiers.
+- **⚠️ `<Environment>` WiX et MajorUpgrade** : la variable machine est retirée puis reposée à chaque
+  mise à jour, une propriété non repassée retombe sur son défaut (`SERVERURL`, `Product.wxs`).
 - **Validation serveur cert** côté agent (`ServerClient.CreateAuthenticatedHandler`) : chaîne CA +
   EKU serverAuth + SAN/hostname (pas seulement la chaîne — sinon un cert client réutilisable pour
   usurper le serveur).
@@ -300,7 +313,7 @@ design** (couleur, police, rayon, surface, icône) — ne rien improviser si la 
 - **Pandore** (`:root` de `styles.css`, tokens JS dans `theme.js`) : `--bg`/`--bg-deep`/`--panel`/
   `--line`/`--ink*`, `--amber` (accent), `--low`(vert)/`--med`(ambre)/`--high`(rouge)/`--star`
   (bleu, 2e accent). Polices : **Poppins** (display), **Inter** (sans), **JetBrains Mono** (mono).
-- **Vanitas** (`--hud-*`, 4 blocs synchronisés dans `styles.css` : `.vanitas-rail`, `.vanitas-hud`,
+- **Vanitas** (`--hud-*`, 4 blocs synchronisés dans `styles.css`/`vanitas.css` : `.vanitas-rail`, `.vanitas-hud`,
   `.vanitas-wiz-overlay`, `.activity-detail-overlay` — CSS vars ne cascadent pas à travers les
   portails, d'où la redéclaration). Accents cyan/magenta ; **JetBrains Mono** (display) + Inter.
 - **Tokens sémantiques « sacrés »** (sévérité, statuts, exposition — `theme.js`) : IDENTIQUES entre
@@ -315,18 +328,19 @@ design** (couleur, police, rayon, surface, icône) — ne rien improviser si la 
 
 ```bash
 # Backend Pandore
-cd backend && .venv/Scripts/python.exe -m pytest tests/ -q          # 92 tests
+cd backend && .venv/Scripts/python.exe -m pytest tests/ -q          # 96 tests
 
 # Frontend
 cd frontend && npx vite build                                       # build
 cd frontend && npx vitest run                                       # 140 tests
 
 # Serveur Vanitas
-cd endpoint-agent/server && .venv/Scripts/python.exe -m pytest tests/ -q   # 73 tests
+cd endpoint-agent/server && .venv/Scripts/python.exe -m pytest tests/ -q   # 80 tests
 cd endpoint-agent/server && .venv/Scripts/python.exe scripts/run_server.py # lancer (TLS/mTLS)
 
 # Agent .NET
 cd endpoint-agent/agent/EndpointAgent && dotnet build
+cd endpoint-agent/agent && dotnet test EndpointAgent.Tests/EndpointAgent.Tests.csproj   # 35 tests
 ```
 
 - **Toujours lancer un serveur Python via l'interpréteur de son `.venv`**, jamais `python` nu (la

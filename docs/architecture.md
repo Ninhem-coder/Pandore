@@ -141,9 +141,11 @@ sequenceDiagram
     participant A as Agent (first start)
     participant S as Vanitas server
     participant CA as Private CA (data/ca)
-    Note over A: Installed by MSI with ENROLLMENTTOKEN and SERVERURL
+    Note over A: Installed by MSI with ENROLLMENTTOKEN, CAFINGERPRINT and SERVERURL
     A->>A: Generate key pair in the Windows certificate store
-    A->>S: POST /enroll (one-time token + CSR)
+    A->>S: GET /ca
+    A->>A: Compare the CA with CAFINGERPRINT, stop if different
+    A->>S: POST /enroll (one-time token + CSR), server validated by that CA
     S->>S: Hash token, consume it atomically (single use)
     S->>CA: Sign CSR, CN = agent id
     S-->>A: Client certificate
@@ -230,7 +232,7 @@ Started with the Pandore backend (`backend/api_server.py`):
 | `_watchlist_refresh_loop` | 1 h | Re-checks watched CVEs |
 | `_vanitas_agent_health_loop` | 1 h | Silent agents and expiring agent certificates → e-mail alert on the transition only |
 | `_vanitas_diff_alert_loop` | 1 h | New critical vulnerability, new compliance failure or new end-of-life software per agent → e-mail alert |
-| `_vanitas_purge_loop` | 24 h | Deletes Vanitas history older than the retention period |
+| `_vanitas_purge_loop` | 24 h | Deletes Vanitas history older than the retention period (90 days; one year for suspicious activity) |
 
 The Vanitas server refreshes CVE matches against the NVD every `CVE_REFRESH_INTERVAL_HOURS`.
 

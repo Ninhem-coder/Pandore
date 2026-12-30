@@ -37,11 +37,16 @@
   <Package
     Name="Endpoint Agent"
     Manufacturer="Ninhem-coder"
-    Version="1.2.1"
+    Version="1.3.0"
     UpgradeCode="FF45A8B3-7C32-4EE7-AE84-BAB99AA27159"
     Scope="perMachine">
 
     <MajorUpgrade DowngradeErrorMessage="Une version plus récente d'Endpoint Agent est déjà installée." />
+
+    <!-- Cab DANS le .msi (2026-12-30) : par défaut WiX pose un cab1.cab à côté. Une mise à jour
+         poussée n'envoie que le .msi, et <MajorUpgrade> retire l'ancienne version AVANT de copier
+         les fichiers — le poste se retrouvait sans agent. Couvre aussi le contenu par la signature. -->
+    <MediaTemplate EmbedCab="yes" />
 
     <!-- SERVERURL : persisté comme variable d'environnement SYSTÈME (Agent__ServerUrl — double
          underscore, convention .NET pour une clé de config imbriquée "Agent:ServerUrl") plutôt
@@ -50,8 +55,35 @@
          agent nécessaire, et WiX gère proprement la pose/le retrait de cette variable à
          l'installation/désinstallation via <Environment>. Valeur par défaut = celle déjà
          présente dans appsettings.json (poste de dev, serveur et agent sur la même machine) —
-         écrasée si SERVERURL est fourni en ligne de commande (déploiement multi-postes réel). -->
-    <Property Id="SERVERURL" Value="https://localhost:8443" />
+         écrasée si SERVERURL est fourni en ligne de commande (déploiement multi-postes réel).
+
+         Mise à jour sans SERVERURL (agents 1.2.1 et antérieurs, ou msiexec à la main) : la valeur
+         déjà posée par l'installation précédente est relue AVANT son retrait par <MajorUpgrade>
+         (2026-12-30). Avec un simple défaut, chaque mise à jour renvoyait le poste sur localhost.
+         Le test sur "https" écarte une valeur que Windows Installer préfixerait (REG_EXPAND_SZ). -->
+    <Property Id="SERVERURL" Secure="yes" />
+    <Property Id="PREVIOUSSERVERURL" Secure="yes">
+      <RegistrySearch
+        Id="PreviousServerUrl"
+        Root="HKLM"
+        Key="SYSTEM\CurrentControlSet\Control\Session Manager\Environment"
+        Name="Agent__ServerUrl"
+        Type="raw" />
+    </Property>
+    <SetProperty
+      Action="KeepServerUrl"
+      Id="SERVERURL"
+      Value="[PREVIOUSSERVERURL]"
+      After="AppSearch"
+      Sequence="both"
+      Condition="NOT SERVERURL AND PREVIOUSSERVERURL ~&lt;&lt; &quot;https://&quot;" />
+    <SetProperty
+      Action="DefaultServerUrl"
+      Id="SERVERURL"
+      Value="https://localhost:8443"
+      After="KeepServerUrl"
+      Sequence="both"
+      Condition="NOT SERVERURL" />
 
     <!-- ENROLLMENTTOKEN : pas de <Property> déclarée ici (une valeur par défaut vide n'est pas
          acceptée par WiX pour un élément Property — retrait pur et simple, une propriété MSI
@@ -60,7 +92,10 @@
          (Worker.cs::TryAutoEnrollAsync vérifie IsNullOrWhiteSpace avant d'agir). Contrairement à
          SERVERURL, jamais destiné à rester en place : effacé du registre par l'agent lui-même
          dès l'enrôlement réussi (secret à usage unique, pas une valeur de configuration
-         durable). -->
+         durable).
+
+         CAFINGERPRINT : même mécanisme (2026-12-30), exigée par l'agent pour s'enrôler — voir
+         Security/CaPin.cs. Pas un secret, mais sans objet une fois le poste enrôlé. -->
 
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="EndpointAgent" />
@@ -85,6 +120,14 @@
           Id="EnrollmentTokenEnv"
           Name="Agent__EnrollmentToken"
           Value="[ENROLLMENTTOKEN]"
+          Action="set"
+          System="yes"
+          Part="all" />
+
+        <Environment
+          Id="CaFingerprintEnv"
+          Name="Agent__CaFingerprint"
+          Value="[CAFINGERPRINT]"
           Action="set"
           System="yes"
           Part="all" />

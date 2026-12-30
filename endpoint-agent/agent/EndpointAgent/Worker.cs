@@ -112,10 +112,11 @@ public class Worker : BackgroundService
             return; // pas de token disponible — attend un --enroll manuel
         }
 
+        var caFingerprint = Environment.GetEnvironmentVariable("Agent__CaFingerprint", EnvironmentVariableTarget.Machine);
         _logger.LogInformation("Token d'enrôlement trouvé (variable d'environnement machine) — enrôlement automatique.");
         try
         {
-            var result = await _serverClient.EnrollAsync(token, Environment.MachineName, cancellationToken);
+            var result = await _serverClient.EnrollAsync(token, caFingerprint, Environment.MachineName, cancellationToken);
             _logger.LogInformation("Enrôlé automatiquement avec succès. AgentId = {AgentId}", result.AgentId);
             Environment.SetEnvironmentVariable("Agent__EnrollmentToken", null, EnvironmentVariableTarget.Machine);
         }

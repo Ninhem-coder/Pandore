@@ -183,7 +183,7 @@ Run the server tests:
 
 ### 4.2 Agent and MSI
 
-On a Windows machine with the .NET 8 SDK, from `endpoint-agent/agent/`:
+On a Windows machine with the .NET SDK 8 or later (tested with 10), from `endpoint-agent/agent/`:
 
 ```powershell
 cd EndpointAgent
@@ -195,9 +195,12 @@ dotnet build
 The MSI is written to `endpoint-agent/agent/Installer/bin/x64/Debug/EndpointAgent.msi`. Always
 publish with `-o publish`: the installer packages that folder.
 
-Optional code signing: `endpoint-agent/server/scripts/generate_codesign_cert.ps1` creates a
-self-signed code-signing certificate. Deploy its public part to `Cert:\LocalMachine\Root` and
-`Cert:\LocalMachine\TrustedPublisher` on target machines before a large deployment.
+Code signing is optional for a manual installation but **required for updates pushed from the
+dashboard**: the server refuses to store an unsigned agent MSI, and the agent refuses to run one
+unless Windows validates its signature and its signer is in `Cert:\LocalMachine\TrustedPublisher`.
+`endpoint-agent/server/scripts/generate_codesign_cert.ps1` creates a self-signed code-signing
+certificate and prints the `signtool` command. Deploy its public part to `Cert:\LocalMachine\Root`
+and `Cert:\LocalMachine\TrustedPublisher` on every endpoint (Intune or GPO) before pushing an update.
 
 ### 4.3 Enroll an endpoint
 
@@ -207,8 +210,11 @@ self-signed code-signing certificate. Deploy its public part to `Cert:\LocalMach
 2. Install the MSI on the endpoint (as administrator), for example:
 
    ```powershell
-   msiexec /i EndpointAgent.msi ENROLLMENTTOKEN=<token> SERVERURL=https://<server>:8443 /qn
+   msiexec /i EndpointAgent.msi ENROLLMENTTOKEN=<token> CAFINGERPRINT=<fingerprint> SERVERURL=https://<server>:8443 /qn
    ```
+
+   The dashboard and the script give both values. The agent checks the server's CA against the
+   fingerprint before sending its token, and refuses to enroll without it.
 
    The same command line works as an Intune Win32 app install command; the uninstall command
    is `msiexec /x EndpointAgent.msi /qn`.

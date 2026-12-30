@@ -72,7 +72,7 @@ public static class CommandExecutor
                 // Mise à jour de l'agent (2026-09-11) — voir UpdateRunner pour le détail du
                 // découplage téléchargement (synchrone) / lancement de msiexec (différé via
                 // PostReportAction, même mécanisme que "uninstall_agent" juste en dessous).
-                "update_agent" => await UpdateRunner.RunAsync(command.ParametersJson, serverClient, logger, cancellationToken),
+                "update_agent" => await UpdateRunner.RunAsync(command.ParametersJson, serverClient, config, logger, cancellationToken),
                 // Journal d'événements Windows à la demande (2026-09-16) — SYNCHRONE comme
                 // "system_diagnostic"/"hardware_inventory" juste au-dessus : voir EventLogFetcher.
                 "fetch_event_log" => EventLogFetcher.Fetch(command.ParametersJson),

@@ -24,7 +24,11 @@ namespace EndpointAgent.Commands;
 /// `&lt;MajorUpgrade&gt;` déjà configuré dans `Installer/Product.wxs` (UpgradeCode STABLE)
 /// reconnaît tout seul l'installation existante dès qu'on lui présente un nouveau `.msi` — un
 /// simple `msiexec /i &lt;fichier&gt; /qn /norestart` suffit, WiX orchestre l'arrêt de
-/// l'ancienne version, le remplacement des fichiers et le redémarrage du service.
+/// l'ancienne version, le remplacement des fichiers et le redémarrage du service. SERVERURL est
+/// repassée explicitement (2026-12-30) : la mise à jour retire puis repose la variable machine, qui
+/// retombait sinon sur `https://localhost:8443` — un poste distant perdait son serveur.
+///
+/// Le MSI doit être signé par un éditeur approuvé sur le poste (<see cref="AuthenticodeVerifier"/>).
 ///
 /// Le certificat mTLS de l'agent N'EST PAS retiré (contrairement à "uninstall_agent") : il vit
 /// dans le magasin de certificats Windows (<see cref="CertificateStore"/>), jamais touché par
@@ -35,7 +39,7 @@ public static class UpdateRunner
     private sealed record UpdateParametersDto(string package_id, string original_filename, string sha256);
 
     public static async Task<(bool Success, string? Result, bool RequestStop, Action? PostReportAction)> RunAsync(
-        string? parametersJson, ServerClient serverClient, ILogger logger, CancellationToken cancellationToken)
+        string? parametersJson, ServerClient serverClient, AgentConfig config, ILogger logger, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(parametersJson))
         {
@@ -85,12 +89,24 @@ public static class UpdateRunner
                 return (false, "Échec de vérification d'intégrité (SHA-256 ne correspond pas) — mise à jour abandonnée.", false, null);
             }
 
+            var rejection = AuthenticodeVerifier.GetRejectionReason(destPath);
+            if (rejection is not null)
+            {
+                logger.LogWarning("Paquet de mise à jour refusé : {Reason}.", rejection);
+                try { Directory.Delete(workDir, recursive: true); } catch { /* best effort */ }
+                return (false, $"Mise à jour refusée : {rejection}.", false, null);
+            }
+
+            // Forme canonique d'une URI absolue : jamais d'espace ni de guillemet qui sortirait de
+            // l'argument.
+            var serverUrl = new Uri(config.ServerUrl, UriKind.Absolute).AbsoluteUri.TrimEnd('/');
+
             void LaunchUpdate()
             {
                 Process.Start(new ProcessStartInfo
                 {
                     FileName = "msiexec.exe",
-                    Arguments = $"/i \"{destPath}\" /qn /norestart",
+                    Arguments = $"/i \"{destPath}\" SERVERURL=\"{serverUrl}\" /qn /norestart",
                     UseShellExecute = false,
                     CreateNoWindow = true,
                 });

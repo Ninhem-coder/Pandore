@@ -28,6 +28,10 @@ public sealed class AgentConfig
     /// </summary>
     public string? EnrollmentToken { get; set; }
 
+    /// <summary>SHA-256 du certificat de la CA Vanitas, fournie à l'installation avec le token et
+    /// EXIGÉE à l'enrôlement (voir Security/CaPin.cs). Sans effet ensuite.</summary>
+    public string? CaFingerprint { get; set; }
+
     /// <summary>Cadence de la boucle interne d'une session de terminal (jalon 9) — SÉPARÉE de
     /// <see cref="CommandPollIntervalMinutes"/> : cette boucle tourne dans sa propre tâche de
     /// fond, jamais dans le cycle normal de <c>CommandPoller</c> (voir Commands/

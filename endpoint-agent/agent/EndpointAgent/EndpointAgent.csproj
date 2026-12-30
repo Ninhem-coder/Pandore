@@ -13,7 +13,7 @@
          `LATEST_AGENT_VERSION` dans `frontend/src/pages/vanitasShared.jsx` (repère un poste en
          retard sur le code source dans le dashboard). Voir le commentaire détaillé dans
          Product.wxs. -->
-    <Version>1.2.1</Version>
+    <Version>1.3.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
