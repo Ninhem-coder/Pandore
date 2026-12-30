@@ -70,6 +70,13 @@ qui l'inclut) : `IdPath`/`_ID_PATTERN`, `SESSION_COOKIE_NAME`, `VANITAS_ALERT_ST
 un nouveau `routers/<x>.py` + un `app.include_router(...)` dans `api_server.py`. Ne jamais
 rajouter de `@app.get/post/...` directement dans `api_server.py`.
 
+### Matrice des droits (`tests/test_access_matrix.py`, 2 serveurs, 2026-12-30)
+
+- Toute nouvelle route Pandore se déclare dans `EXPECTED`, toute nouvelle commande agent dans
+  `COMMAND_RULES`, toute nouvelle route appelée par l'agent dans `AGENT_ROUTES` (serveur Vanitas).
+- **⚠️ Une commande agent absente de `_APPLICATION_COMMANDS`/`_SUSPICIOUS_COMMANDS` ne demande que
+  `postes:write`** : le test force à trancher, il ne devine pas.
+
 ### Priorité des CVE (`common/cve_priority.py`, 2026-12-30)
 
 - Contexte (1-3) × sévérité (1-3) × exploitabilité (0-3) → P0 (≥ 18, 24 h), P1 (≥ 12, 7 j), P2 (≥ 6,
