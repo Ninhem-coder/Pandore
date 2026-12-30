@@ -7,6 +7,8 @@ export default {
   "vcat.clearFilters": "Clear filters",
   "vcat.col.command": "Command",
   "vcat.col.format": "Format",
+  "vcat.commandHidden": "Command hidden",
+  "vcat.commandHiddenHint": "The install command is only visible with write access to applications.",
   "vcat.emptyText": "Add an installer (MSI, EXE or PowerShell script) from “Application”: it will show up here, ready to be deployed to an endpoint or a group.",
   "vcat.emptyTextReadOnly": "Applications published from “Application” (Administration) will show up here.",
   "vcat.emptyTitle": "No application published yet",

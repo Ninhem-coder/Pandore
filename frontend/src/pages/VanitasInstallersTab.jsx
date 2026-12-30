@@ -596,7 +596,7 @@ function AddInstallerWizard({ onClose, onAdded }) {
 function EditInstallerModal({ installer, onClose, onSaved }) {
   const [name, setName] = useState(installer.name);
   const [version, setVersion] = useState(installer.version || "");
-  const [installCommand, setInstallCommand] = useState(installer.install_command);
+  const [installCommand, setInstallCommand] = useState(installer.install_command ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
@@ -1033,11 +1033,17 @@ function InstallerPanel({ installer, deployment, onDeploy, onEdit, onDelete, onN
 
       <div className="vin-block">
         <span className="vin-lbl">{tr("vin.installCmd")}</span>
-        <div className="vin-code">
-          <code>{installer.install_command}</code>
-          <CopyButton className="vanitas-enroll-copy-btn" text={installer.install_command} />
-        </div>
-        <span className="vin-sub vin-small">{tr("vin.cmdHint")}</span>
+        {installer.install_command ? (
+          <>
+            <div className="vin-code">
+              <code>{installer.install_command}</code>
+              <CopyButton className="vanitas-enroll-copy-btn" text={installer.install_command} />
+            </div>
+            <span className="vin-sub vin-small">{tr("vin.cmdHint")}</span>
+          </>
+        ) : (
+          <span className="vin-sub vin-small">{tr("vcat.commandHiddenHint")}</span>
+        )}
       </div>
 
       <dl className="vin-kv">

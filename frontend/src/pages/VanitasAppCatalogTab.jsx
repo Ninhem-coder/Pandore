@@ -69,6 +69,16 @@ const CATALOG_SORTS = [
   { value: "size", dir: "desc" },
 ];
 
+/** `command` est `null` quand le profil n'a « applications » qu'en lecture (masquée par l'API). */
+function InstallCommand({ command }) {
+  return (
+    <div className="vcat-cmd">
+      <code title={command ?? tr("vcat.commandHiddenHint")}>{command ?? tr("vcat.commandHidden")}</code>
+      {command && <CopyButton className="vcat-copy" text={command} />}
+    </div>
+  );
+}
+
 export default function VanitasAppCatalogTab({ onNavigateVanitas }) {
   const installers = useVanitasInstallers();
   const { user } = useAuth();
@@ -305,10 +315,7 @@ export default function VanitasAppCatalogTab({ onNavigateVanitas }) {
                 <span className="vcat-mono vcat-muted vcat-ellipsis" title={i.original_filename}>
                   {i.original_filename}
                 </span>
-                <div className="vcat-cmd">
-                  <code title={i.install_command}>{i.install_command}</code>
-                  <CopyButton className="vcat-copy" text={i.install_command} />
-                </div>
+                <InstallCommand command={i.install_command} />
                 <div className="vcat-app-foot">
                   <span>{fmtBytes(i.size_bytes)}</span>
                   <span title={fmtDateTime(i.uploaded_at)}>{tr("vcat.published", { when: fmtRelative(i.uploaded_at) })}</span>
@@ -341,10 +348,7 @@ export default function VanitasAppCatalogTab({ onNavigateVanitas }) {
                     </td>
                     <td className="vcat-hide-sm vcat-mono vcat-muted">{i.original_filename}</td>
                     <td className="vcat-table-cmd">
-                      <div className="vcat-cmd">
-                        <code title={i.install_command}>{i.install_command}</code>
-                        <CopyButton className="vcat-copy" text={i.install_command} />
-                      </div>
+                      <InstallCommand command={i.install_command} />
                     </td>
                     <td className="vcat-mono vcat-nowrap">{fmtBytes(i.size_bytes)}</td>
                     <td className="vcat-hide-sm vcat-muted vcat-nowrap" title={fmtDateTime(i.uploaded_at)}>

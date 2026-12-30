@@ -7,6 +7,8 @@ export default {
   "vcat.clearFilters": "Effacer les filtres",
   "vcat.col.command": "Commande",
   "vcat.col.format": "Format",
+  "vcat.commandHidden": "Commande masquée",
+  "vcat.commandHiddenHint": "La commande d'installation n'est visible qu'avec le droit « applications » en écriture.",
   "vcat.emptyText": "Ajoute un installeur (MSI, EXE ou script PowerShell) depuis « Application » : il apparaîtra ici, prêt à être déployé sur un poste ou un groupe.",
   "vcat.emptyTextReadOnly": "Les applications publiées depuis « Application » (Administration) apparaîtront ici.",
   "vcat.emptyTitle": "Aucune application publiée",

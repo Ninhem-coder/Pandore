@@ -4,6 +4,7 @@ Vanitas (vanitas/client.py). Les profils (/api/vanitas/profiles) vivent dans rou
 (gestion de permissions, admin-only) ; /api/vanitas/cve-avis dans routers/defender.py (module
 defender/anssi.py). Déplacé de api_server.py le 2026-09-12."""
 import io
+import json
 
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from pydantic import BaseModel, Field
@@ -27,6 +28,25 @@ _APPLICATION_COMMANDS = ("install_application", "update_agent", "uninstall_agent
 _MASKED_CONTENT = "Contenu masqué : ton profil Vanitas ne donne pas accès à ce résultat."
 
 
+def _can_see_install_command(user: dict) -> bool:
+    """La commande d'installation peut contenir une licence ou un mot de passe : réservée à
+    "applications" en écriture, partout où elle apparaît (2026-12-30)."""
+    return user["role"] == "admin" or vanitas_profiles.has_access(user.get("profile_id"), "applications", "write")
+
+
+def _without_install_command(parameters):
+    """`parameters` est un dict (journal) ou du JSON en texte (historique des commandes)."""
+    if isinstance(parameters, str):
+        try:
+            parsed = json.loads(parameters)
+        except ValueError:
+            return None
+        return json.dumps(_without_install_command(parsed), ensure_ascii=False)
+    if isinstance(parameters, dict):
+        return {k: v for k, v in parameters.items() if k != "install_command"}
+    return None
+
+
 def _mask_command_content(rows, user: dict, type_key: str, content_key: str):
     """Masque résultat et paramètres des commandes que ce compte n'a pas le droit de lire (audit
     du 2026-12-30). Le journal d'activité et l'historique des commandes renvoyaient le résultat
@@ -45,6 +65,7 @@ def _mask_command_content(rows, user: dict, type_key: str, content_key: str):
             modules = ("postes",)
         return any(perms.get(m) in ("read", "write") for m in modules)
 
+    hide_install_command = not _can_see_install_command(user)
     masked = []
     for row in rows:
         is_command = not row.get("error") and row.get("source", "command") == "command"
@@ -54,6 +75,8 @@ def _mask_command_content(rows, user: dict, type_key: str, content_key: str):
                 content_key: _MASKED_CONTENT if row.get(content_key) else row.get(content_key),
                 "parameters": None,
             }
+        elif is_command and hide_install_command and row.get(type_key) == "install_application":
+            row = {**row, "parameters": _without_install_command(row.get("parameters"))}
         masked.append(row)
     return masked
 
@@ -504,8 +527,11 @@ class UpdateInstallerBody(BaseModel):
 
 
 @router.get("/api/vanitas/installers")
-def vanitas_installers(_perm: None = Depends(require_vanitas_read("applications"))):
-    return vanitas_client.list_installers()
+def vanitas_installers(request: Request, _perm: None = Depends(require_vanitas_read("applications"))):
+    installers = vanitas_client.list_installers()
+    if _can_see_install_command(request.state.user) or not isinstance(installers, list):
+        return installers
+    return [i if i.get("error") else {**i, "install_command": None} for i in installers]
 
 
 @router.get("/api/vanitas/installer-deployments")
