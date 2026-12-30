@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useAuth } from "../AuthContext.jsx";
 import { api } from "../api.js";
 import { isErrorPayload } from "../hooks/useDashboardData.js";
 import CopyButton from "../components/CopyButton.jsx";
@@ -140,6 +141,7 @@ function LibraryIcon({ name, icon }) {
  * (`.wizard-overlay`/`.wizard-shell`, Échap/clic dehors — copié depuis
  * `EditAppTab.jsx::EditAppModal`). */
 function LibraryDetailModal({ entry, onClose, onNavigate }) {
+  const { user } = useAuth();
   const shellRef = useRef(null);
   const isPackaged = entry.source === "packaged" && !!entry.package;
   const updateWarning = entry.package?.updateWarning || null;
@@ -258,17 +260,19 @@ function LibraryDetailModal({ entry, onClose, onNavigate }) {
                 </div>
               </div>
 
-              <div className="wizard-actions library-manual-actions">
-                <a
-                  className="library-download-btn"
-                  href={api.appLibrary.downloadUrl(entry.id)}
-                  download
-                  title={tr("apps.downloadTitle")}
-                >
-                  <IconDownload />
-                  {tr("apps.downloadPackage")}
-                </a>
-              </div>
+              {user.role === "admin" && (
+                <div className="wizard-actions library-manual-actions">
+                  <a
+                    className="library-download-btn"
+                    href={api.appLibrary.downloadUrl(entry.id)}
+                    download
+                    title={tr("apps.downloadTitle")}
+                  >
+                    <IconDownload />
+                    {tr("apps.downloadPackage")}
+                  </a>
+                </div>
+              )}
             </>
           )}
         </div>

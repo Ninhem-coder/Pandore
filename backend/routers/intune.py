@@ -258,7 +258,7 @@ def packaging_package_app(
 
 
 @router.get("/api/intune/packaging/jobs/{job_id}/download")
-def packaging_download(job_id: str = IdPath("ID du job de packaging")):
+def packaging_download(job_id: str = IdPath("ID du job de packaging"), _admin: None = Depends(require_admin)):
     # `build_deliverable_zip` renvoie un `Path`, pas décorée `@handle_tool_errors` — une erreur
     # devient une vraie HTTPException plutôt qu'un corps de réponse fichier invalide.
     try:
@@ -343,7 +343,10 @@ def library_remove(
 
 
 @router.get("/api/intune/app-library/{entry_id}/download")
-def library_download(entry_id: str = IdPath("ID de l'entrée de bibliothèque")):
+def library_download(
+    entry_id: str = IdPath("ID de l'entrée de bibliothèque"), _admin: None = Depends(require_admin)
+):
+    # Admin seulement (2026-12-30) : un paquet peut contenir une licence ou un secret d'installation.
     # Même motif que packaging_download : `library_deliverable_path` renvoie un `Path`.
     try:
         zip_path = intune_library_tools.library_deliverable_path(entry_id)

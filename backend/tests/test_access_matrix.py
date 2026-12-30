@@ -70,9 +70,7 @@ EXPECTED = {
         "GET /api/intune/apps/{app_id}/assignments",
         "GET /api/intune/apps/{app_id}/install-status",
         "GET /api/intune/apps/install-summary",
-        "GET /api/intune/packaging/jobs/{job_id}/download",
         "GET /api/intune/app-library",
-        "GET /api/intune/app-library/{entry_id}/download",
         "GET /api/intune/compliance-policies/{policy_id}/device-statuses",
         "GET /api/intune/compliance-detail",
         "GET /api/intune/secure-score",
@@ -82,6 +80,8 @@ EXPECTED = {
         "GET /api/device-inventory",
     ],
     "admin": [
+        "GET /api/intune/packaging/jobs/{job_id}/download",
+        "GET /api/intune/app-library/{entry_id}/download",
         "GET /api/auth/users",
         "POST /api/auth/users",
         "PUT /api/auth/users/{username}",

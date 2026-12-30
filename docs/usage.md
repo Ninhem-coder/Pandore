@@ -35,7 +35,7 @@ description.
 | **Sécurité → Alertes** (*Alerts*) | Defender alerts with breakdowns by severity, status and classification, detection sources, named threats, column filters and expandable evidence. |
 | **Vulnérabilités → Vulnérabilités** | CVE inventory of the tenant with exposed devices, search and details. |
 | **Vulnérabilités → Suivi CVE** (*CVE watch*) | CVEs you pin; they are re-checked automatically. Includes CERT-FR advisories matched against your software. |
-| **Applications → Catalogue** | The internal application library (packaged or manual entries) with downloadable `.intunewin` packages. |
+| **Applications → Catalogue** | The internal application library (packaged or manual entries) with `.intunewin` packages, downloadable by administrators. |
 | **Applications → Applications déployées** (*Deployed apps*) | Intune-deployed apps with install status and assignments, plus detected software and versions. |
 | **Applications → Ajouter / Modifier une application** (*Add / Edit*) | A wizard that packages an MSI or a GitHub release into `.intunewin` with detection rules, and edits library entries. Nothing is published to Intune automatically. |
 
