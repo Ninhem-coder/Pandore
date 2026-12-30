@@ -350,7 +350,7 @@ async def _vanitas_agent_health_loop():
                             f"{'jamais' if last_seen is None else last_seen.isoformat()} "
                             f"(seuil d'alerte : {VANITAS_ALERT_STALE_HOURS}h)."
                         )
-                        notify.send_email(f"[Vanitas] Poste silencieux : {hostname}", message)
+                        await asyncio.to_thread(notify.send_email, f"[Vanitas] Poste silencieux : {hostname}", message)
                         vanitas_alert_state.record_event("stale", agent_id, hostname, message)
                         vanitas_alert_state.set_agent_state(agent_id, stale_alerted=True)
                     elif not is_stale and state.get("stale_alerted"):
@@ -371,7 +371,7 @@ async def _vanitas_agent_health_loop():
                             f"{'dans ' + str(round(days_left)) + ' jour(s)' if days_left >= 0 else 'DÉJÀ (expiré)'} "
                             f"(seuil d'alerte : {VANITAS_ALERT_CERT_WARNING_DAYS}j)."
                         )
-                        notify.send_email(f"[Vanitas] Certificat bientôt expiré : {hostname}", message)
+                        await asyncio.to_thread(notify.send_email, f"[Vanitas] Certificat bientôt expiré : {hostname}", message)
                         vanitas_alert_state.record_event("cert_expiring", agent_id, hostname, message)
                         vanitas_alert_state.set_agent_state(agent_id, cert_alerted=True)
                     elif not is_cert_expiring and state.get("cert_alerted"):
@@ -422,7 +422,7 @@ async def _vanitas_agent_health_loop():
                                 f"« {hostname} » tourne en v{agent.get('agent_version')} — mise à jour vers "
                                 f"v{latest_version} automatiquement mise en file (catalogue de mise à jour Vanitas)."
                             )
-                            notify.send_email(f"[Vanitas] Mise à jour d'agent lancée : {hostname}", message)
+                            await asyncio.to_thread(notify.send_email, f"[Vanitas] Mise à jour d'agent lancée : {hostname}", message)
                             vanitas_alert_state.record_event("agent_update_available", agent_id, hostname, message)
                             vanitas_alert_state.set_agent_state(agent_id, update_alerted_version=latest_version)
                         elif not is_outdated and already_alerted_for is not None:
@@ -457,7 +457,7 @@ async def _vanitas_diff_alert_loop():
                         known_critical = set(state.get("known_critical_cves") or [])
                         for cve_id in current_critical - known_critical:
                             message = f"Nouvelle vulnérabilité critique sur « {hostname} » : {cve_id}."
-                            notify.send_email(f"[Vanitas] Vulnérabilité critique : {hostname}", message)
+                            await asyncio.to_thread(notify.send_email, f"[Vanitas] Vulnérabilité critique : {hostname}", message)
                             vanitas_alert_state.record_event("new_critical_vuln", agent_id, hostname, message)
                         if current_critical != known_critical:
                             vanitas_alert_state.set_agent_state(agent_id, known_critical_cves=sorted(current_critical))
@@ -474,7 +474,7 @@ async def _vanitas_diff_alert_loop():
                         for rule_id in current_failing - known_failing:
                             rule_name = rule_names.get(rule_id, rule_id)
                             message = f"Nouvel échec de conformité sur « {hostname} » : {rule_name}."
-                            notify.send_email(f"[Vanitas] Échec de conformité : {hostname}", message)
+                            await asyncio.to_thread(notify.send_email, f"[Vanitas] Échec de conformité : {hostname}", message)
                             vanitas_alert_state.record_event("new_compliance_failure", agent_id, hostname, message)
                         if current_failing != known_failing:
                             vanitas_alert_state.set_agent_state(agent_id, known_failing_rules=sorted(current_failing))
@@ -488,7 +488,7 @@ async def _vanitas_diff_alert_loop():
                     # chaque nuit).
                     inventory = await asyncio.to_thread(vanitas_client.get_agent_inventory, agent_id)
                     if isinstance(inventory, dict) and not inventory.get("error"):
-                        eol_findings = vanitas_eol.detect_eol(inventory)
+                        eol_findings = await asyncio.to_thread(vanitas_eol.detect_eol, inventory)
                         current_eol = {
                             f"{f['type']}::{f['name']}::{f.get('version') or ''}" for f in eol_findings
                         }
@@ -499,7 +499,7 @@ async def _vanitas_diff_alert_loop():
                         for key in current_eol - known_eol:
                             f = findings_by_key[key]
                             message = f"« {hostname} » — {f['name']} : {f['message']}"
-                            notify.send_email(f"[Vanitas] Logiciel/OS bientôt obsolète : {hostname}", message)
+                            await asyncio.to_thread(notify.send_email, f"[Vanitas] Logiciel/OS bientôt obsolète : {hostname}", message)
                             vanitas_alert_state.record_event("new_eol_finding", agent_id, hostname, message)
                         if current_eol != known_eol:
                             vanitas_alert_state.set_agent_state(agent_id, known_eol_findings=sorted(current_eol))

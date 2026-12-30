@@ -50,7 +50,8 @@ def cmd_list(_args) -> None:
 def cmd_passwd(args) -> None:
     password = _prompt_password()
     store.set_password(args.username, hash_password(password))
-    print(f"Mot de passe de « {args.username} » mis à jour.")
+    store.delete_sessions_except(store.find_user_by_username(args.username)["id"], keep_token=None)
+    print(f"Mot de passe de « {args.username} » mis à jour, sessions ouvertes fermées.")
 
 
 def cmd_delete(args) -> None:

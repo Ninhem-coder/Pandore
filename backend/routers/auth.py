@@ -174,7 +174,9 @@ class UpdateUserBody(BaseModel):
 
 
 @router.put("/api/auth/users/{username}")
-def auth_update_user(username: str, body: UpdateUserBody, _admin: None = Depends(require_admin)):
+def auth_update_user(
+    username: str, body: UpdateUserBody, request: Request, _admin: None = Depends(require_admin)
+):
     # Réinitialisation par un admin — ne demande jamais le mot de passe ACTUEL du compte ciblé
     # (l'admin agit sur un AUTRE compte).
     try:
@@ -185,6 +187,13 @@ def auth_update_user(username: str, body: UpdateUserBody, _admin: None = Depends
                     f"Le mot de passe doit faire au moins {_MIN_PASSWORD_LENGTH} caractères.",
                 )
             auth_store.set_password(username, hash_password(body.new_password))
+            # Coupe les sessions déjà ouvertes du compte ciblé (audit du 2026-12-30) : sinon un
+            # compte compromis restait connecté jusqu'à 7 jours malgré la réinitialisation. Seule
+            # la session de l'admin lui-même est gardée s'il réinitialise son propre compte.
+            target = auth_store.find_user_by_username(username)
+            auth_store.delete_sessions_except(
+                target["id"], keep_token=request.cookies.get(SESSION_COOKIE_NAME)
+            )
         if body.role is not None:
             auth_store.set_role(username, body.role)
         if body.clear_profile:
@@ -218,12 +227,15 @@ def auth_delete_user(username: str, request: Request, _admin: None = Depends(req
 
 # ── Profils Vanitas (2026-09-10) — gestion du catalogue de matrices lecture/écriture, admin-only.
 # Vit sous /api/vanitas/* parce que la page "Profils" est rangée sous Vanitas > Administration.
+# Un champ par module de `vanitas_profiles.MODULES` — un module oublié ici fait planter `as_dict`
+# (500 à la création ET à la modification d'un profil) ; verrouillé par test_auth_admin.py.
 class ProfilePermsBody(BaseModel):
     postes: str | None = None
     terminal: str | None = None
     applications: str | None = None
     conformite: str | None = None
     groupes: str | None = None
+    activites_suspectes: str | None = None
 
     def as_dict(self) -> dict:
         return {m: getattr(self, m) for m in vanitas_profiles.MODULES}

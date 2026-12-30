@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from pydantic import BaseModel
 
 from api_common import IdPath, VANITAS_ALERT_STALE_HOURS
-from auth import require_vanitas_any, require_vanitas_read, require_vanitas_write
+from auth import require_vanitas_any, require_vanitas_read, require_vanitas_write, vanitas_profiles
 from common import history
 from common.config import VANITAS_AGENT_SERVER_URL, VANITAS_SERVER_URL
 from device_overview import get_device_overview
@@ -19,6 +19,43 @@ from vanitas import eol as vanitas_eol
 from vanitas import github_installer as vanitas_github_installer
 
 router = APIRouter()
+
+# Confinement + extraction du journal Security : domaine "Activités suspectes", pour la mise en
+# file (`vanitas_queue_command`) comme pour la LECTURE du résultat (`_mask_command_content`).
+_SUSPICIOUS_COMMANDS = ("kill_process", "isolate_network", "lift_isolation", "fetch_event_log")
+_APPLICATION_COMMANDS = ("install_application", "update_agent", "uninstall_agent")
+_MASKED_CONTENT = "Contenu masqué : ton profil Vanitas ne donne pas accès à ce résultat."
+
+
+def _mask_command_content(rows, user: dict, type_key: str, content_key: str):
+    """Masque résultat et paramètres des commandes que ce compte n'a pas le droit de lire (audit
+    du 2026-12-30). Le journal d'activité et l'historique des commandes renvoyaient le résultat
+    brut : le journal Security extrait par `fetch_event_log` était lisible sans aucun droit
+    "activites_suspectes". La ligne reste visible (qui, quoi, quand), seul son contenu disparaît."""
+    if user["role"] == "admin" or not isinstance(rows, list):
+        return rows
+    perms = vanitas_profiles.resolved_perms(user.get("profile_id"))
+
+    def _can_read(command_type: str) -> bool:
+        if command_type in _SUSPICIOUS_COMMANDS:
+            modules = ("activites_suspectes",)
+        elif command_type in _APPLICATION_COMMANDS:
+            modules = ("postes", "applications")
+        else:
+            modules = ("postes",)
+        return any(perms.get(m) in ("read", "write") for m in modules)
+
+    masked = []
+    for row in rows:
+        is_command = not row.get("error") and row.get("source", "command") == "command"
+        if is_command and not _can_read(row.get(type_key)):
+            row = {
+                **row,
+                content_key: _MASKED_CONTENT if row.get(content_key) else row.get(content_key),
+                "parameters": None,
+            }
+        masked.append(row)
+    return masked
 
 
 class QueueCommandBody(BaseModel):
@@ -58,10 +95,12 @@ def vanitas_agent_vulnerabilities(
 
 @router.get("/api/vanitas/agents/{agent_id}/commands")
 def vanitas_agent_commands(
+    request: Request,
     agent_id: str = IdPath("Identifiant de l'agent Vanitas"),
     _perm: None = Depends(require_vanitas_read("postes")),
 ):
-    return vanitas_client.get_agent_commands(agent_id=agent_id)
+    rows = vanitas_client.get_agent_commands(agent_id=agent_id)
+    return _mask_command_content(rows, request.state.user, "command_type", "result")
 
 
 @router.post("/api/vanitas/agents/{agent_id}/commands")
@@ -78,7 +117,7 @@ def vanitas_queue_command(
     if body.command_type == "start_shell_session":
         # PowerShell interactif SYSTEM — le module "terminal" lui est dédié.
         require_vanitas_write("terminal")(request)
-    elif body.command_type in ("install_application", "update_agent", "uninstall_agent"):
+    elif body.command_type in _APPLICATION_COMMANDS:
         # Cycle de vie du binaire agent + installeurs arbitraires SYSTEM — module "applications".
         # `uninstall_agent` (retrait total de l'agent = perte de gestion ET de visibilité sécurité
         # du poste) rejoint ses jumeaux `install_application`/`update_agent` plutôt que de rester
@@ -88,7 +127,7 @@ def vanitas_queue_command(
     # demande : domaine "Activités suspectes" (investigation sécurité) — `fetch_event_log` y est
     # rattaché car il exfiltre le journal Security d'un poste, une capacité d'investigation, pas
     # un simple geste d'inventaire (audit 2026-09-17, finding #2).
-    elif body.command_type in ("kill_process", "isolate_network", "lift_isolation", "fetch_event_log"):
+    elif body.command_type in _SUSPICIOUS_COMMANDS:
         require_vanitas_write("activites_suspectes")(request)
     # `force_reboot` reste au seul niveau "postes:write" VOLONTAIREMENT : son unique déclencheur
     # UI est le bouton "Forcer le redémarrage" de la page "Mises à jour Vanitas", elle-même une
@@ -107,8 +146,10 @@ def vanitas_queue_command(
 
 
 @router.get("/api/vanitas/commands")
-def vanitas_commands(_perm: None = Depends(require_vanitas_read("postes"))):
-    return vanitas_client.list_commands()
+def vanitas_commands(request: Request, _perm: None = Depends(require_vanitas_read("postes"))):
+    return _mask_command_content(
+        vanitas_client.list_commands(), request.state.user, "command_type", "result"
+    )
 
 
 @router.get("/api/vanitas/vulnerabilities/top")
@@ -634,8 +675,8 @@ def vanitas_push_update_to_group(
 
 # ── Journal d'activité (2026-09-09) — agrégat fleet-wide, exige seulement qu'UN profil soit assigné.
 @router.get("/api/vanitas/activity-log")
-def vanitas_activity_log(_perm: None = Depends(require_vanitas_any)):
-    return vanitas_client.list_activity_log()
+def vanitas_activity_log(request: Request, _perm: None = Depends(require_vanitas_any)):
+    return _mask_command_content(vanitas_client.list_activity_log(), request.state.user, "action", "detail")
 
 
 # ── Activités suspectes (jalon "détection d'activités suspectes sur les postes") — télémétrie

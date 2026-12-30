@@ -42,6 +42,9 @@ _HTTP_TIMEOUT = 10.0
 # 24h — ce référentiel (dates de fin de support) bouge rarement dans la journée, inutile de le
 # refaire à chaque consultation de la page ou passage de la boucle d'alertes (jalon 4).
 _releases_cache = TTLCache(ttl_seconds=24 * 3600)
+# Échecs mémorisés brièvement (audit du 2026-12-30) : sinon, endoflife.date injoignable coûtait un
+# timeout complet PAR logiciel et PAR poste au lieu d'un seul par produit.
+_failed_cache = TTLCache(ttl_seconds=10 * 60)
 
 # Au-delà de "déjà EOL", on remonte aussi une échéance PROCHE — répond au point "alerter avant
 # l'échéance, pas seulement constater après coup" de la revue comparative (Lansweeper/Intune
@@ -93,6 +96,8 @@ def _fetch_releases(slug: str) -> list[dict]:
     cached = _releases_cache.get(slug)
     if cached is not None:
         return cached
+    if _failed_cache.get(slug):
+        return []
     try:
         with httpx.Client(
             headers={"User-Agent": "Mozilla/5.0 (compatible; Pandore/1.0; +local security dashboard)"},
@@ -102,6 +107,7 @@ def _fetch_releases(slug: str) -> list[dict]:
             resp.raise_for_status()
             releases = resp.json()["result"]["releases"]
     except Exception:
+        _failed_cache.set(slug, True)
         return []
     _releases_cache.set(slug, releases)
     return releases
