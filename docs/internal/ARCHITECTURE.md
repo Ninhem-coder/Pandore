@@ -70,6 +70,16 @@ qui l'inclut) : `IdPath`/`_ID_PATTERN`, `SESSION_COOKIE_NAME`, `VANITAS_ALERT_ST
 un nouveau `routers/<x>.py` + un `app.include_router(...)` dans `api_server.py`. Ne jamais
 rajouter de `@app.get/post/...` directement dans `api_server.py`.
 
+### Priorité des CVE (`common/cve_priority.py`, 2026-12-30)
+
+- Contexte (1-3) × sévérité (1-3) × exploitabilité (0-3) → P0 (≥ 18, 24 h), P1 (≥ 12, 7 j), P2 (≥ 6,
+  30 j), P3 (≥ 2, 90 j), P4. Calculée côté Pandore pour les CVE Defender ET Vanitas.
+- **Exploitabilité 0 jamais automatique** : elle ferme la CVE, il faut une preuve et un humain.
+- Catalogues CISA KEV et EPSS téléchargés entiers (cache 24 h) : ne jamais les remplacer par une API
+  interrogée CVE par CVE, elle enverrait la liste du parc à un tiers. Catalogue absent → `priority`
+  vaut `None`, jamais un niveau par défaut.
+- Contexte Vanitas : `DeviceGroup.asset_context` (le plus élevé des groupes du poste). Defender : 2 fixe.
+
 ### Détection d'activités suspectes (Vanitas, 2026-09-14)
 
 Télémétrie comportementale native côté agent — PAS une dépendance à Defender pour la détection

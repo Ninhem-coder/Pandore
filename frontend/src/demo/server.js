@@ -360,6 +360,19 @@ function cveDevices(cve) {
     registry_paths: [],
   }));
 }
+// Same scale as backend/common/cve_priority.py, on the made-up exploit data.
+function cvePriority(c, context = 2) {
+  const severity = c.cvss_score >= 9 ? 3 : c.cvss_score >= 7 ? 2 : 1;
+  const likely = c.exploitability_level !== "NoExploit" && c.epss >= 0.1;
+  const exploit = c.exploit_in_wild ? 3 : likely ? 2 : 1;
+  const score = context * severity * exploit;
+  const [level, , sla_days] = [["P0", 18, 1], ["P1", 12, 7], ["P2", 6, 30], ["P3", 2, 90], ["P4", 0, null]].find(([, min]) => score >= min);
+  return { level, score, sla_days, context, severity, exploit, kev: c.exploit_in_wild, epss: c.epss >= 0.1 && likely ? c.epss : null };
+}
+function agentContext(agent) {
+  return Math.max(0, ...VANITAS_GROUPS.filter((g) => agent.group_ids.includes(g.id)).map((g) => g.asset_context ?? 0)) || 2;
+}
+
 function searchVulnerabilities(query, max) {
   const q = String(query || "").toLowerCase();
   return CVES.filter((c) => c.cve_code.toLowerCase().includes(q) || c.software_name.includes(q) || c.software_vendor.includes(q))
@@ -461,7 +474,7 @@ function deviceOverview(name) {
             ],
           },
           alerts: clean(ALERTS.filter((a) => a.machineId === machine.id)),
-          vulnerabilities: CVES.filter((c) => (machine.osPlatform === "macOS") === (c.software_name === "macos")).slice(0, 60).map((c) => ({ cve_code: c.cve_code, software_vendor: c.software_vendor, software_name: c.software_name, severity: c.severity })),
+          vulnerabilities: CVES.filter((c) => (machine.osPlatform === "macOS") === (c.software_name === "macos")).slice(0, 60).map((c) => ({ cve_code: c.cve_code, software_vendor: c.software_vendor, software_name: c.software_name, severity: c.severity, priority: cvePriority(c) })),
           error: null,
         }
       : { found: false, machine: null, alerts: null, vulnerabilities: null, error: null },
@@ -591,6 +604,8 @@ function agentVulns(agent) {
       severity: c.severity.toUpperCase(),
       published: `${c.published}T00:00:00Z`,
       version_affected: true,
+      asset_context: agentContext(agent),
+      priority: cvePriority(c, agentContext(agent)),
     }))
   );
 }
@@ -949,7 +964,7 @@ const GET_ROUTES = [
     return alert ? alertDetail(alert) : demoError;
   }],
   [/^\/api\/defender\/vulnerabilities$/, (_, q) => searchVulnerabilities(q.get("query"), Number(q.get("max_results")) || 20)],
-  [/^\/api\/defender\/vulnerability-inventory$/, () => CVES.map((c) => ({ cve_code: c.cve_code, software_vendor: c.software_vendor, software_name: c.software_name, affected_count: c.affected_count }))],
+  [/^\/api\/defender\/vulnerability-inventory$/, () => CVES.map((c) => ({ cve_code: c.cve_code, software_vendor: c.software_vendor, software_name: c.software_name, affected_count: c.affected_count, severity: c.severity, priority: cvePriority(c) }))],
   [/^\/api\/defender\/exposure-vulnerable-apps$/, (_, q) => vulnerableApps(Number(q.get("top")) || 5)],
   [/^\/api\/defender\/machines\/([^/]+)\/vulnerable-software$/, (_, q) => vulnerableApps(Number(q.get("top")) || 5).map(({ software_vendor, software_name, cve_count }) => ({ software_vendor, software_name, cve_count, paths: [] }))],
   [/^\/api\/defender\/watched-cves$/, () => once("watched", () => [CVES[2], CVES[70], CVES[130]].map((c) => ({ cve_code: c.cve_code, added_at: ago(12 * DAY), last_checked: ago(2 * HOUR), last_error: null, result: searchVulnerabilities(c.cve_code, 1)[0] || null })))],

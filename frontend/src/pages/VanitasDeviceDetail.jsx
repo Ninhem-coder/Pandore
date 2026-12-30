@@ -529,6 +529,7 @@ export default function VanitasDeviceDetail({
           cvss_score: v.cvss_score,
           severity: v.severity,
           published: v.published,
+          priority: v.priority,
           products: [],
           productKeys: new Set(),
           devices: [],

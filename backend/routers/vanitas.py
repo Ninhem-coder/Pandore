@@ -6,7 +6,7 @@ defender/anssi.py). Déplacé de api_server.py le 2026-09-12."""
 import io
 
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from api_common import IdPath, VANITAS_ALERT_STALE_HOURS
 from auth import require_vanitas_any, require_vanitas_read, require_vanitas_write, vanitas_profiles
@@ -366,6 +366,7 @@ class UpdateGroupBody(BaseModel):
     name: str | None = None
     rules: GroupRulesBody | None = None
     clear_rules: bool = False
+    asset_context: int | None = Field(default=None, ge=0, le=3)
 
 
 @router.get("/api/vanitas/groups")
@@ -432,6 +433,7 @@ def vanitas_update_group(
         name=body.name,
         rules=body.rules.model_dump() if body.rules else None,
         clear_rules=body.clear_rules,
+        asset_context=body.asset_context,
         actor=request.state.user["username"],
     )
 

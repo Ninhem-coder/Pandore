@@ -16430,3 +16430,47 @@ button.vpr-leg:hover { color: var(--hud-accent); }
    rembourrage sous le titre (22 px), la marge sous l'en-tête (28 px) et le rembourrage haut de
    `.vanitas-hud` (20 px, prévu quand le bloc avait son propre fond) — ramené à 16 + 16 + 4. */
 .app-shell[data-world="vanitas"] .main-content .vanitas-hud { margin-top: 0; padding-top: 4px; }
+
+/* ── Priorité de correction des CVE (components/CvePriority.jsx), Pandore et Vanitas ── */
+.cve-prio {
+  display: inline-block;
+  min-width: 30px;
+  padding: 2px 7px;
+  border-radius: 8px;
+  color: var(--prio);
+  background: color-mix(in srgb, var(--prio) 16%, transparent);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+.cve-prio-filter { display: flex; flex-wrap: wrap; gap: 6px; }
+.cve-prio-chip {
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid color-mix(in srgb, var(--prio) 35%, transparent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--prio);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cve-prio-chip:hover, .cve-prio-chip.on { background: color-mix(in srgb, var(--prio) 16%, transparent); }
+.cve-prio-chip.on { border-color: var(--prio); }
+.cve-prio-matrix {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--prio) 35%, transparent);
+  border-radius: 12px;
+}
+.cve-prio-verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13.5px; }
+.cve-prio-verdict > span:last-child { margin-left: auto; font-size: 12px; opacity: 0.75; }
+.cve-prio-factors { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 0; }
+.cve-prio-factors dt { font-size: 11px; opacity: 0.75; }
+.cve-prio-factors dd { margin: 2px 0 0; font-size: 12.5px; }
+.cve-prio-factors dd b { font-size: 15px; }
+.cve-prio-note { margin: 0; font-size: 12.5px; opacity: 0.75; }
+.vuln-modal-tab-body > .cve-prio-matrix { margin-bottom: 14px; }

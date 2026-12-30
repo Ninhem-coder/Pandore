@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 
 import httpx
 
+from common.cve_priority import add_priority
 from common.http_client import handle_tool_errors
 from defender.client import client
 from defender.hunting import run_hunting_query
@@ -443,12 +444,16 @@ def get_vulnerability_inventory() -> list[dict]:
     à 100 000/50 Mo — sans rapport ici puisqu'on ne ramène que l'AGRÉGAT groupé par CveId,
     jamais les lignes device × CVE individuelles).
 
-    Ne renvoie donc PAS sévérité/CVSS/exploit/correctif (qui nécessiteraient l'enrichissement
+    Ne renvoie donc PAS CVSS/exploit/correctif (qui nécessiteraient l'enrichissement
     coûteux ci-dessus, praticable seulement pour UNE CVE à la fois) — uniquement CVE/logiciel/
     éditeur/nombre d'appareils exposés, déjà présents dans cet agrégat. Le détail complet
     (sévérité, CVSS, description, appareils, chemins) reste disponible AU CLIC sur une CVE côté
     frontend, via `search_vulnerabilities(cve_code)` — un seul aller-retour catalogue pour UNE
     CVE, praticable, contrairement à un enrichissement de masse.
+
+    `severity` et `priority` (2026-12-30, common/cve_priority.py) ne coûtent aucun aller-retour par
+    CVE : la sévérité est une colonne de cette même table, KEV et EPSS sont des catalogues en
+    mémoire. Le CVSS exact manque ici, la matrice utilise donc le libellé de sévérité.
 
     `get_top_vulnerabilities` reste une capacité valide indépendamment de cette page (ex. "quelles
     sont les CVE les plus critiques du parc ?" via Claude Desktop, sévérité/CVSS déjà inclus) —
@@ -458,22 +463,24 @@ def get_vulnerability_inventory() -> list[dict]:
     kql = """
 DeviceTvmSoftwareVulnerabilities
 | where isnotempty(CveId)
-| summarize DeviceCount=dcount(DeviceId), AnySoftwareVendor=any(SoftwareVendor), AnySoftwareName=any(SoftwareName) by CveId
+| summarize DeviceCount=dcount(DeviceId), AnySoftwareVendor=any(SoftwareVendor), AnySoftwareName=any(SoftwareName), AnySeverity=any(VulnerabilitySeverityLevel) by CveId
 | order by DeviceCount desc
 """
     hunting = run_hunting_query(kql)
     if isinstance(hunting, dict) and hunting.get("error"):
         return [hunting]
 
-    return [
+    rows = [
         {
             "cve_code": r.get("CveId"),
             "software_vendor": r.get("AnySoftwareVendor"),
             "software_name": r.get("AnySoftwareName"),
             "affected_count": r.get("DeviceCount"),
+            "severity": r.get("AnySeverity") or None,
         }
         for r in hunting.get("results", [])
     ]
+    return add_priority(rows, "cve_code")
 
 
 @handle_tool_errors
@@ -515,7 +522,7 @@ DeviceTvmSoftwareVulnerabilities
     if isinstance(hunting, dict) and hunting.get("error"):
         return [hunting]
 
-    return [
+    rows = [
         {
             "cve_code": r.get("CveId"),
             "software_vendor": r.get("AnySoftwareVendor"),
@@ -524,6 +531,7 @@ DeviceTvmSoftwareVulnerabilities
         }
         for r in hunting.get("results", [])
     ]
+    return add_priority(rows, "cve_code")
 
 
 @handle_tool_errors

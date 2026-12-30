@@ -45,6 +45,7 @@ export default {
   "export.col.os": "OS",
   "export.col.other": "Other",
   "export.col.pending": "Pending",
+  "export.col.priority": "Priority",
   "export.col.published": "Published",
   "export.col.rbacGroup": "RBAC group",
   "export.col.registryPaths": "Registry path(s)",

@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from ..cve_matching import is_version_affected
 from ..db import get_db
+from ..group_membership import asset_context_for_agent
 from ..models import Agent, CveFinding, InstalledApp, InventorySnapshot
 from ..security import require_shell_token
 from ..snapshots import latest_snapshot_ids
@@ -36,6 +37,8 @@ class VulnerabilityOut(BaseModel):
     # None = indéterminable (version non comparable) — jamais présenté comme une certitude
     # positive ou négative dans ce cas, voir cve_matching.is_version_affected.
     version_affected: bool | None
+    # Contexte du poste (`DeviceGroup.asset_context`), pour la matrice de priorisation côté Pandore.
+    asset_context: int | None
 
 
 def _latest_snapshot(db: Session, agent_id: str) -> InventorySnapshot | None:
@@ -85,7 +88,9 @@ def _affected_cves(findings_by_cve: dict[str, list], version: str | None) -> lis
     return results
 
 
-def vulnerabilities_for_snapshot(db: Session, snapshot: InventorySnapshot) -> list[VulnerabilityOut]:
+def vulnerabilities_for_snapshot(
+    db: Session, snapshot: InventorySnapshot, asset_context: int | None
+) -> list[VulnerabilityOut]:
     """Croise les apps d'un snapshot avec le cache CveFinding par nom de produit — réutilisée
     par l'endpoint de rafraîchissement manuel (même forme de résultat après un refresh).
 
@@ -116,6 +121,7 @@ def vulnerabilities_for_snapshot(db: Session, snapshot: InventorySnapshot) -> li
                 severity=reference.severity,
                 published=reference.published,
                 version_affected=affected,
+                asset_context=asset_context,
             ))
 
     results.sort(key=lambda v: (v.cvss_score is None, -(v.cvss_score or 0)))
@@ -182,4 +188,4 @@ def get_agent_vulnerabilities(
     if snapshot is None:
         return []
 
-    return vulnerabilities_for_snapshot(db, snapshot)
+    return vulnerabilities_for_snapshot(db, snapshot, asset_context_for_agent(db, agent))

@@ -277,6 +277,24 @@ export default function VanitasGroupDetail({
   const addableAgents = (allAgents ?? []).filter((a) => !memberIds.has(a.id));
   const onlineCount = agents.filter(isOnline).length;
   const riskColor = avgRiskRate >= 7 ? CVE_SEVERITY_COLORS.High : avgRiskRate >= 4 ? CVE_SEVERITY_COLORS.Medium : undefined;
+  async function handleContextChange(e) {
+    setBusy(true);
+    setError(null);
+    try {
+      const payload = await api.vanitas.updateGroup(group.id, { assetContext: Number(e.target.value) });
+      if (isErrorPayload(payload)) {
+        setError(payload.message);
+      } else {
+        for (const a of agents) invalidateCache(`vanitasAgentVulnerabilities:${a.id}`);
+        onChanged();
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const behindCount = latestAgentPackage ? agents.filter((a) => a.agent_version && a.agent_version !== latestAgentPackage.version).length : 0;
 
   return (
@@ -338,6 +356,20 @@ export default function VanitasGroupDetail({
           </div>
         </div>
       )}
+
+      <div className="vgp-rulebox">
+        <label className="vgp-lbl" htmlFor="vgp-context">
+          {tr("vgp.context")}
+        </label>
+        <select id="vgp-context" className="vgp-select" value={group.asset_context ?? 0} onChange={handleContextChange} disabled={busy}>
+          {[0, 1, 2, 3].map((v) => (
+            <option key={v} value={v}>
+              {tr(`vgp.context.${v}`)}
+            </option>
+          ))}
+        </select>
+        <span className="vgp-sub vgp-small vgp-rule-text">{tr("vgp.contextHint")}</span>
+      </div>
 
       <div className="vgp-stats">
         <div className="vgp-tile">

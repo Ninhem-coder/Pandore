@@ -11,6 +11,9 @@ import {
   computeVanitasTrend,
   computeDevicePosture,
   buildCveExportData,
+  buildVulnerabilitiesExportData,
+  countByPriority,
+  highestPriority,
 } from "./selectors.js";
 
 /**
@@ -573,5 +576,27 @@ describe("buildCveExportData", () => {
   it("ne plante pas sur une entrée complètement vide/absente", () => {
     expect(() => buildCveExportData(undefined)).not.toThrow();
     expect(() => buildCveExportData({})).not.toThrow();
+  });
+});
+
+describe("priorité des CVE", () => {
+  const p2 = { level: "P2", score: 6 };
+  const p0 = { level: "P0", score: 18 };
+
+  it("garde la plus urgente, et ignore une priorité indisponible", () => {
+    expect(highestPriority(p2, p0)).toBe(p0);
+    expect(highestPriority(p0, p2)).toBe(p0);
+    expect(highestPriority(undefined, p2)).toBe(p2);
+    expect(highestPriority(p2, null)).toBe(p2);
+    expect(highestPriority(undefined, null)).toBeNull();
+  });
+
+  it("compte par niveau sans classer une CVE dont la priorité est inconnue", () => {
+    expect(countByPriority([{ priority: p0 }, { priority: p0 }, { priority: null }])).toEqual({ P0: 2, P1: 0, P2: 0, P3: 0, P4: 0 });
+  });
+
+  it("exporte la priorité de chaque poste", () => {
+    const devices = [{ hostname: "A", priority: p0 }, { hostname: "B", priority: null }];
+    expect(buildVulnerabilitiesExportData([{ cve_id: "CVE-1", devices }]).map((r) => r.priority)).toEqual(["P0", ""]);
   });
 });

@@ -153,8 +153,9 @@ export default [
     caption: "Vulnérabilités — une ligne par CVE, détail à droite.",
     legend: [
       "Le bandeau donne le nombre de CVE distinctes, la répartition par sévérité (légende cliquable), les postes concernés et l'exposition moyenne.",
-      "Une ligne par CVE : liseré et score CVSS colorés par sévérité, produit, nombre de postes exposés. Tri par sévérité, score, exposition ou date.",
+      "Une ligne par CVE : liseré et score CVSS colorés par sévérité, produit, nombre de postes exposés. Tri par priorité, sévérité, score, exposition ou date.",
       "Le détail : produits concernés, avis CERT-FR (résumé et plan d'action) ou lien NVD, et la liste des postes exposés — concerné, exclu ou indéterminé selon la version installée.",
+      "La priorité P0 à P4 : contexte du poste × sévérité × exploitabilité (CISA KEV et EPSS), avec le délai de correction. Le contexte se règle dans Groupes.",
     ],
     body: [
       { p: "Le rapprochement compare l'inventaire logiciel de chaque poste aux CVE connues. Il est fait poste par poste ; la page agrège le résultat sur tout le parc." },

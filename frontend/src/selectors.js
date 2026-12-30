@@ -813,6 +813,7 @@ export function buildVulnerabilitiesExportData(groups) {
     for (const d of g.devices || []) {
       rows.push({
         cveId: g.cve_id,
+        priority: d.priority?.level ?? "",
         severity: g.severity || "Inconnu",
         cvssScore: typeof g.cvss_score === "number" ? g.cvss_score : null,
         published: g.published || null,
@@ -903,4 +904,19 @@ export function buildPatchStatusExportData(entries) {
     forcedAt: e.forced_at || null,
     updatedAt: e.updated_at || null,
   }));
+}
+
+/** Priorités de correction des CVE, de la plus à la moins urgente (`backend/common/cve_priority.py`). */
+export const PRIORITY_LEVELS = ["P0", "P1", "P2", "P3", "P4"];
+
+/** La plus urgente de deux priorités — une CVE du parc prend celle de son poste le plus critique. */
+export function highestPriority(a, b) {
+  if (!a || !b) return a ?? b ?? null;
+  return b.score > a.score ? b : a;
+}
+
+export function countByPriority(rows) {
+  const counts = Object.fromEntries(PRIORITY_LEVELS.map((level) => [level, 0]));
+  for (const row of rows) if (row.priority) counts[row.priority.level] += 1;
+  return counts;
 }

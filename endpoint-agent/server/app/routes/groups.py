@@ -19,7 +19,7 @@ import json
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from .. import audit
@@ -63,6 +63,7 @@ class GroupOut(BaseModel):
     patch_window_start: str | None
     patch_window_end: str | None
     patch_grace_days: int
+    asset_context: int | None
 
 
 def _to_group_out(db: Session, group: DeviceGroup) -> GroupOut:
@@ -81,6 +82,7 @@ def _to_group_out(db: Session, group: DeviceGroup) -> GroupOut:
         patch_window_start=group.patch_window_start,
         patch_window_end=group.patch_window_end,
         patch_grace_days=group.patch_grace_days,
+        asset_context=group.asset_context,
     )
 
 
@@ -131,6 +133,8 @@ class UpdateGroupIn(BaseModel):
     name: str | None = None
     rules: RulesIn | None = None
     clear_rules: bool = False
+    # 1 à 3, voir `DeviceGroup.asset_context` ; 0 le retire, absent le laisse inchangé.
+    asset_context: int | None = Field(default=None, ge=0, le=3)
 
 
 @router.put("/groups/{group_id}", response_model=GroupOut, dependencies=[Depends(require_shell_token)])
@@ -158,8 +162,12 @@ def update_group(
         if new_rules and not group.rules:
             db.query(AgentGroupMembership).filter(AgentGroupMembership.group_id == group_id).delete()
         group.rules = json.dumps(new_rules) if new_rules else None
+    detail = None
+    if payload.asset_context is not None:
+        group.asset_context = payload.asset_context or None
+        detail = f"contexte des postes : {group.asset_context or 'non défini'}"
     group.updated_at = datetime.now(timezone.utc)
-    audit.record_event(db, "groupe", "updated", group.name, actor=actor)
+    audit.record_event(db, "groupe", "updated", group.name, actor=actor, detail=detail)
     db.commit()
     db.refresh(group)
     return _to_group_out(db, group)

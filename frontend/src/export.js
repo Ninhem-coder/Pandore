@@ -344,10 +344,11 @@ export async function exportVulnerabilitiesToExcel(groups) {
   const sheet = {
     sheet: tr("export.sheet.cveByEndpoint"),
     stickyRowsCount: 1,
-    columns: [{ width: 18 }, { width: 12 }, { width: 10 }, { width: 18 }, { width: 22 }, { width: 28 }, { width: 16 }, { width: 14 }],
+    columns: [{ width: 18 }, { width: 10 }, { width: 12 }, { width: 10 }, { width: 18 }, { width: 22 }, { width: 28 }, { width: 16 }, { width: 14 }],
     data: [
       [
         header("export.col.cve"),
+        header("export.col.priority"),
         header("export.col.severity"),
         header("export.col.cvss"),
         header("export.col.published"),
@@ -358,6 +359,7 @@ export async function exportVulnerabilitiesToExcel(groups) {
       ],
       ...rows.map((r) => [
         { value: safeText(r.cveId) },
+        { value: r.priority },
         { value: r.severity },
         r.cvssScore === null ? { value: "" } : { value: r.cvssScore, type: Number },
         toCell(r.published),

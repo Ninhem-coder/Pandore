@@ -538,7 +538,7 @@ export const SECURE_SCORE_CONTROLS = CONTROLS.map(([controlCategory, id, title, 
 
 const agentDevices = devices.filter((d) => d.operatingSystem === "Windows").slice(0, 18);
 export const VANITAS_GROUPS = [
-  { name: "Postes Finance", department: "Finance", window: ["22:00", "02:00"], grace: 3 },
+  { name: "Postes Finance", department: "Finance", window: ["22:00", "02:00"], grace: 3, context: 3 },
   { name: "Postes Informatique (pilote)", department: "Informatique", window: ["12:00", "14:00"], grace: 1 },
   { name: "Postes Ventes", department: "Ventes", window: ["21:00", "23:00"], grace: 5 },
   { name: "Tous les postes", department: null, window: ["20:00", "23:00"], grace: 5 },
@@ -556,6 +556,7 @@ export const VANITAS_GROUPS = [
   patch_window_start: g.window ? g.window[0] : null,
   patch_window_end: g.window ? g.window[1] : null,
   patch_grace_days: g.grace,
+  asset_context: g.context ?? null,
   _department: g.department,
 }));
 

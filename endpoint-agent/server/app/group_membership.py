@@ -205,6 +205,12 @@ def resolve_group_agents(
     return list(by_id.values())
 
 
+def asset_context_for_agent(db: Session, agent: Agent) -> int | None:
+    """Contexte le plus élevé parmi les groupes du poste ; `None` si aucun n'en définit."""
+    groups = db.query(DeviceGroup).filter(DeviceGroup.asset_context.is_not(None))
+    return max((g.asset_context for g in groups if resolve_group_agents(db, g, _all_agents=[agent])), default=None)
+
+
 def group_ids_for_agents(db: Session, agents: list[Agent]) -> dict[str, list[str]]:
     """Remplace l'ex-`routes/agents.py::_group_ids_by_agent` — calcule, pour chaque poste, la
     liste des groupes dont il est membre (toutes sources confondues : règle, adhésion manuelle,

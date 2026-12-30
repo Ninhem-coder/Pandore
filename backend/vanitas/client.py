@@ -20,6 +20,7 @@ pour un admin via ce dashboard, pas pour un agent) — un simple client HTTPS su
 import httpx
 
 from common import config
+from common.cve_priority import add_priority
 from common.http_client import handle_tool_errors, validate_graph_id
 
 _client: httpx.Client | None = None
@@ -87,7 +88,7 @@ def get_agent_vulnerabilities(agent_id: str) -> list[dict]:
     validate_graph_id(agent_id, "agent_id")
     resp = _get_client().get(f"/agents/{agent_id}/vulnerabilities")
     resp.raise_for_status()
-    return resp.json()
+    return add_priority(resp.json(), "cve_id")
 
 
 @handle_tool_errors
@@ -337,16 +338,17 @@ def update_group(
     name: str | None = None,
     rules: dict | None = None,
     clear_rules: bool = False,
+    asset_context: int | None = None,
     actor: str | None = None,
 ) -> dict:
     """Même convention "3 états" que `intune/app_library.py::update_library_app` (icon/
     remove_icon) : `rules` fourni remplace la règle, `clear_rules=True` la retire (repasse le
     groupe en statique) quel que soit `rules`, ni l'un ni l'autre garde la règle actuelle
-    inchangée."""
+    inchangée. `asset_context` : 1 à 3, 0 le retire, absent le laisse inchangé."""
     validate_graph_id(group_id, "group_id")
     resp = _get_client().put(
         f"/groups/{group_id}",
-        json={"name": name, "rules": rules, "clear_rules": clear_rules},
+        json={"name": name, "rules": rules, "clear_rules": clear_rules, "asset_context": asset_context},
         headers=_actor_headers(actor),
     )
     resp.raise_for_status()

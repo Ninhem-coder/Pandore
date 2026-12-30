@@ -447,11 +447,12 @@ export const api = {
     groups: () => getJSON("/api/vanitas/groups"),
     groupMembers: (groupId) => getJSON(`/api/vanitas/groups/${encodeURIComponent(groupId)}/members`),
     createGroup: (name, rules = null) => postJSON("/api/vanitas/groups", { name, rules }),
-    updateGroup: (groupId, { name, rules, clearRules } = {}) =>
+    updateGroup: (groupId, { name, rules, clearRules, assetContext } = {}) =>
       putJSON(`/api/vanitas/groups/${encodeURIComponent(groupId)}`, {
         name,
         rules,
         clear_rules: clearRules ?? false,
+        asset_context: assetContext,
       }),
     deleteGroup: (groupId) => deleteJSON(`/api/vanitas/groups/${encodeURIComponent(groupId)}`),
     // Mises à jour Windows — jalon "Mises à jour Vanitas" (2026-09-17, maquette validée par

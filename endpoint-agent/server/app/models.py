@@ -392,6 +392,9 @@ class DeviceGroup(Base):
     # Délai de grâce (jours) avant redémarrage forcé si la fenêtre n'a jamais été atteinte (ex.
     # poste éteint chaque soir) — voir `PatchStatus.installed_at`, qui sert d'horloge de départ.
     patch_grace_days: Mapped[int] = mapped_column(default=5)
+    # Facteur « contexte » de la matrice de priorisation des CVE (2026-12-30) : 1 secondaire,
+    # 2 interne, 3 critique ou exposé sur Internet. Nul = ce groupe ne se prononce pas.
+    asset_context: Mapped[int | None] = mapped_column(nullable=True)
 
 
 class AgentGroupMembership(Base):

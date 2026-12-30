@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { PriorityBadge, PriorityFilter, PriorityMatrix } from "../components/CvePriority.jsx";
 import SortMenu from "../components/SortMenu.jsx";
 import { api } from "../api.js";
 import { IconDownload } from "../components/icons.jsx";
 import { exportVulnerabilitiesToExcel } from "../export.js";
 import { isErrorPayload, useVanitasAgents, useVanitasCveAvis } from "../hooks/useDashboardData.js";
 import { VanitasWizardShell, fmtDate, severityLabelFr, severityTone } from "./vanitasShared.jsx";
+import { countByPriority, highestPriority } from "../selectors.js";
 import { CVE_SEVERITY_COLORS } from "../theme.js";
 import { currentLocale, tr } from "../i18n/core.js";
 import "../vanitas.css";
@@ -221,6 +223,7 @@ function CveDetail({ group, onClose, deviceScope, variant }) {
           <span className="vvp-score">CVSS {fmtCvss(group.cvss_score)}</span>
           <span className="vvp-sev">{severityLabelFr(group.severity)}</span>
         </div>
+        <PriorityMatrix priority={group.priority} />
         {products}
         {certfrBlock}
         {devices}
@@ -250,6 +253,7 @@ function CveDetail({ group, onClose, deviceScope, variant }) {
           <span className={`vanitas-hud-sev-pill ${severityTone(group.severity)}`}>{severityLabelFr(group.severity)}</span>
           <span className="vanitas-vuln-meta-badge">{tr("vv.publishedOn", { date: fmtDate(group.published) })}</span>
         </div>
+        <PriorityMatrix priority={group.priority} />
         {products}
         {certfrBlock}
         {devices}
@@ -271,6 +275,7 @@ export function CveDetailModal(props) {
 
 // Ordre naturel de chaque critère (SortMenu) — celui de l'ancien <select>, conservé.
 const SORTS = [
+  { value: "prio", dir: "desc" },
   { value: "sev", dir: "desc" },
   { value: "cvss", dir: "desc" },
   { value: "exposed", dir: "desc" },
@@ -299,7 +304,8 @@ export default function VanitasVulnerabilitiesTab({ vanitasNav }) {
   const [byAgent, setByAgent] = useState({}); // { [agentId]: { status, data: [] } }
   const [query, setQuery] = useState("");
   const [severityFilter, setSeverityFilter] = useState("all");
-  const [sort, setSort] = useState("sev");
+  const [priorityFilter, setPriorityFilter] = useState(null);
+  const [sort, setSort] = useState("prio");
   const [sortDir, setSortDir] = useState("desc");
   const [selectedCveId, setSelectedCveId] = useState(null);
   // Navigation depuis la Vue d'ensemble (2026-09-11) — "Top vulnérabilités" transmet une CVE à
@@ -357,6 +363,7 @@ export default function VanitasVulnerabilitiesTab({ vanitasNav }) {
           };
           byCve.set(v.cve_id, g);
         }
+        g.priority = highestPriority(g.priority, v.priority);
         const productKey = `${v.product_name}::${v.installed_version || ""}`;
         if (!g.productKeys.has(productKey)) {
           g.productKeys.add(productKey);
@@ -368,6 +375,7 @@ export default function VanitasVulnerabilitiesTab({ vanitasNav }) {
           product_name: v.product_name,
           installed_version: v.installed_version,
           version_affected: v.version_affected,
+          priority: v.priority,
         });
       }
     }
@@ -389,6 +397,7 @@ export default function VanitasVulnerabilitiesTab({ vanitasNav }) {
     const found = groups.find((g) => g.cve_id === pendingCveId);
     if (found) {
       setSeverityFilter("all");
+      setPriorityFilter(null);
       setQuery("");
       setSelectedCveId(pendingCveId);
       setPendingCveId(null);
@@ -403,6 +412,8 @@ export default function VanitasVulnerabilitiesTab({ vanitasNav }) {
     }
     return counts;
   }, [groups]);
+
+  const priorityCounts = useMemo(() => countByPriority(groups), [groups]);
 
   const [exportState, setExportState] = useState({ status: "idle", error: null });
   async function handleExport() {
@@ -419,6 +430,7 @@ export default function VanitasVulnerabilitiesTab({ vanitasNav }) {
     const q = query.trim().toLowerCase();
     const filtered = groups.filter((g) => {
       if (severityFilter !== "all" && (g.severity || "").toUpperCase() !== severityFilter) return false;
+      if (priorityFilter && g.priority?.level !== priorityFilter) return false;
       if (!q) return true;
       return g.cve_id.toLowerCase().includes(q) || g.products.some((p) => p.name?.toLowerCase().includes(q));
     });
@@ -430,11 +442,15 @@ export default function VanitasVulnerabilitiesTab({ vanitasNav }) {
       if (sort === "cvss") return (b.cvss_score ?? -1) - (a.cvss_score ?? -1);
       if (sort === "exposed") return b.devices.length - a.devices.length || (b.cvss_score ?? -1) - (a.cvss_score ?? -1);
       if (sort === "recent") return new Date(b.published || 0) - new Date(a.published || 0);
+      if (sort === "prio") {
+        const byScore = (b.priority?.score ?? -1) - (a.priority?.score ?? -1);
+        if (byScore) return byScore;
+      }
       return sevRank(a) - sevRank(b) || (b.cvss_score ?? -1) - (a.cvss_score ?? -1);
     });
     const naturalDir = SORTS.find((s) => s.value === sort)?.dir ?? "desc";
     return sortDir === naturalDir ? natural : natural.reverse();
-  }, [groups, query, severityFilter, sort, sortDir]);
+  }, [groups, query, severityFilter, priorityFilter, sort, sortDir]);
 
   const affectedHostCount = useMemo(() => {
     const hosts = new Set();
@@ -543,6 +559,7 @@ export default function VanitasVulnerabilitiesTab({ vanitasNav }) {
               }}
             />
           </div>
+          <PriorityFilter counts={priorityCounts} value={priorityFilter} onChange={setPriorityFilter} />
           <div className="vvp-chips" role="group" aria-label={tr("vv.sevAria")}>
             <button type="button" className={`vvp-chip${severityFilter === "all" ? " on" : ""}`} aria-pressed={severityFilter === "all"} onClick={() => setSeverityFilter("all")}>
               {tr("vv.allF")} <b>{severityCounts.all}</b>
@@ -573,7 +590,9 @@ export default function VanitasVulnerabilitiesTab({ vanitasNav }) {
                     onClick={() => selectCve(g.cve_id)}
                   >
                     <span className="vvp-cve-stripe" />
-                    <span className="vvp-cve-id">{g.cve_id}</span>
+                    <span className="vvp-cve-id">
+                      {g.cve_id} <PriorityBadge priority={g.priority} />
+                    </span>
                     <span className="vvp-score">{fmtCvss(g.cvss_score)}</span>
                     <span className="vvp-cve-meta">
                       <span className="vvp-ink">{g.products.map((p) => p.name).join(", ")}</span>

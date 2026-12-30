@@ -24,6 +24,7 @@ flowchart LR
     subgraph Public["Public data"]
         CERT["CERT-FR advisories"]
         EOL["endoflife.date"]
+        KEV["CISA KEV / EPSS"]
         NVD["NVD API"]
     end
     subgraph Local["Your machine / server"]
@@ -39,6 +40,7 @@ flowchart LR
     MDE --> API
     CERT --> API
     EOL --> API
+    KEV --> API
     Graph --> MCP
     MDE --> MCP
     UI -- "/api (session cookie)" --> API

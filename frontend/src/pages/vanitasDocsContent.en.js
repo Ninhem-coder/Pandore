@@ -146,8 +146,9 @@ export default [
     caption: "Vulnerabilities — one row per CVE, detail on the right.",
     legend: [
       "The band gives the number of distinct CVEs, the split by severity (clickable legend), affected endpoints and average exposure.",
-      "One row per CVE: stripe and CVSS score coloured by severity, product, number of exposed endpoints. Sort by severity, score, exposure or date.",
+      "One row per CVE: stripe and CVSS score coloured by severity, product, number of exposed endpoints. Sort by priority, severity, score, exposure or date.",
       "The detail: affected products, CERT-FR advisory (summary and action plan) or NVD link, and the list of exposed endpoints — affected, excluded or undetermined depending on the installed version.",
+      "The P0 to P4 priority: device context × severity × exploitability (CISA KEV and EPSS), with the time allowed to fix it. The context is set in Groups.",
     ],
     body: [
       { p: "Matching compares each endpoint's software inventory with known CVEs. It is done endpoint by endpoint; the page aggregates the result across the fleet." },

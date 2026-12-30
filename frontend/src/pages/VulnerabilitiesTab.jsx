@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api.js";
+import { PriorityBadge, PriorityFilter, PriorityMatrix } from "../components/CvePriority.jsx";
+import { countByPriority } from "../selectors.js";
 import { useVulnerabilityInventory, useAnssiMatches } from "../hooks/useDashboardData.js";
 import { CVE_SEVERITY_COLORS, GENERIC_PALETTE } from "../theme.js";
 import { IconDownload } from "../components/icons.jsx";
@@ -61,6 +63,7 @@ import { trRich } from "../i18n/rich.jsx";
 const CVE_PATTERN = /^cve[\s-]?\d{4}[\s-]?\d+$/i;
 // [key, translation key]
 const TABLE_COLUMNS = [
+  ["priority", "vuln.col.priority"],
   ["cve", "vuln.col.cve"],
   ["software", "vuln.col.software"],
   ["devices", "vuln.col.devices"],
@@ -270,7 +273,8 @@ function KpiStrip({ data }) {
  * est déjà chargé.
  */
 function CveInventoryTable({ inventory, search, onSearchChange, onSelectCve }) {
-  const [sort, setSort] = useState({ key: "devices", dir: -1 });
+  const [sort, setSort] = useState({ key: "priority", dir: -1 });
+  const [priorityFilter, setPriorityFilter] = useState(null);
   const [visibleCount, setVisibleCount] = useState(REVEAL_STEP);
 
   const data = inventory.state.data;
@@ -296,17 +300,20 @@ function CveInventoryTable({ inventory, search, onSearchChange, onSelectCve }) {
 
   const filteredSorted = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const inLevel = priorityFilter ? data.filter((v) => v.priority?.level === priorityFilter) : data;
     const filtered = q
-      ? data.filter(
+      ? inLevel.filter(
           (v) =>
             v.cve_code.toLowerCase().includes(q) ||
             (v.software_name || "").toLowerCase().includes(q) ||
             (v.software_vendor || "").toLowerCase().includes(q)
         )
-      : data;
+      : inLevel;
     const dir = sort.dir;
     return filtered.slice().sort((a, b) => {
       switch (sort.key) {
+        case "priority":
+          return ((a.priority?.score ?? -1) - (b.priority?.score ?? -1) || a.affected_count - b.affected_count) * dir;
         case "cve":
           return a.cve_code.localeCompare(b.cve_code) * dir;
         case "software":
@@ -316,13 +323,14 @@ function CveInventoryTable({ inventory, search, onSearchChange, onSelectCve }) {
           return (a.affected_count - b.affected_count) * dir;
       }
     });
-  }, [data, search, sort]);
+  }, [data, search, sort, priorityFilter]);
+  const priorityCounts = useMemo(() => countByPriority(data), [data]);
 
   // Repart de REVEAL_STEP à chaque changement de filtre/tri — un "Afficher N de plus" déjà
   // cliqué sur un ancien filtre n'aurait plus de sens une fois celui-ci changé.
   useEffect(() => {
     setVisibleCount(REVEAL_STEP);
-  }, [search, sort]);
+  }, [search, sort, priorityFilter]);
 
   function toggleSort(key) {
     setSort((s) => (s.key === key ? { key, dir: -s.dir } : { key, dir: -1 }));
@@ -398,7 +406,7 @@ function CveInventoryTable({ inventory, search, onSearchChange, onSelectCve }) {
       <div className="vuln-table-card">
         <div className="card-head">
           <h2>{tr("vuln.title")}</h2>
-          <span className="card-note">{tr("vuln.sortedByDevices")}</span>
+          <PriorityFilter counts={priorityCounts} value={priorityFilter} onChange={setPriorityFilter} />
         </div>
 
         <div className="vuln-table-wrap">
@@ -424,6 +432,9 @@ function CveInventoryTable({ inventory, search, onSearchChange, onSelectCve }) {
               ) : (
                 visibleRows.map((v) => (
                   <tr key={v.cve_code} onClick={() => onSelectCve(v)}>
+                    <td>
+                      <PriorityBadge priority={v.priority} />
+                    </td>
                     <td className="cve-mono vuln-table-cve-cell">{v.cve_code}</td>
                     <td>
                       <div className="vuln-sw-cell">
@@ -662,6 +673,7 @@ export function CveDetailModal({ row, onClose, anssiState, deviceScope }) {
             <p className="error-note vuln-modal-loading">{state.error}</p>
           ) : activeTab === "desc" ? (
             <>
+              <PriorityMatrix priority={row.priority} />
               {v.description ? (
                 <div className="vuln-modal-description-block">
                   <p className="vuln-modal-description">{v.description}</p>

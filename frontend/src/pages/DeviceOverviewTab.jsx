@@ -3,6 +3,7 @@ import { api } from "../api.js";
 import { useVanitasSuspiciousEvents } from "../hooks/useDashboardData.js";
 import { computeDevicePosture } from "../selectors.js";
 import { SuspiciousEventDetailModal, SuspiciousEventsTable } from "./VanitasSuspiciousActivityTab.jsx";
+import { PriorityBadge } from "../components/CvePriority.jsx";
 import { CveDetailModal, SeverityBadge, SoftwareIcon } from "./VulnerabilitiesTab.jsx";
 import {
   COMPLIANCE_COLORS,
@@ -568,6 +569,8 @@ function DeviceVulnTable({ vulns, onSelectCve }) {
       list = list.filter((v) => v.severity === severityFilter);
     }
     return [...list].sort((a, b) => {
+      const byPriority = (b.priority?.score ?? -1) - (a.priority?.score ?? -1);
+      if (byPriority) return byPriority;
       const diff = (DEVICE_VULN_SEVERITY_ORDER[a.severity] ?? 5) - (DEVICE_VULN_SEVERITY_ORDER[b.severity] ?? 5);
       return diff !== 0 ? diff : (a.cve_code || "").localeCompare(b.cve_code || "");
     });
@@ -614,6 +617,7 @@ function DeviceVulnTable({ vulns, onSelectCve }) {
         <table className="cve-device-table">
           <thead>
             <tr>
+              <th>{tr("vuln.col.priority")}</th>
               <th>{tr("vuln.severity")}</th>
               <th>{tr("vuln.col.cve")}</th>
               <th>{tr("vuln.col.software")}</th>
@@ -627,6 +631,9 @@ function DeviceVulnTable({ vulns, onSelectCve }) {
                 style={{ borderLeftColor: CVE_SEVERITY_COLORS[v.severity] || CVE_SEVERITY_COLORS.Unknown }}
                 onClick={() => onSelectCve(v)}
               >
+                <td>
+                  <PriorityBadge priority={v.priority} />
+                </td>
                 <td>
                   <SeverityBadge severity={v.severity} />
                 </td>
