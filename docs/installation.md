@@ -83,7 +83,7 @@ Edit `backend/.env` and fill in the six Microsoft values. Everything else is opt
 
 > [!TIP]
 > `requirements.txt` uses minimum versions. For a reproducible install with the exact
-> versions last tested, use `pip install -r requirements.lock` instead.
+> versions last tested, use `pip install -r requirements-lock.txt` instead.
 
 Create the first administrator account (the password is asked interactively and stored as an
 Argon2 hash in `backend/data/auth_users.json`):

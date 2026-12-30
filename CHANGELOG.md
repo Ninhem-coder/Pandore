@@ -33,6 +33,9 @@ changes are listed under *Unreleased* until the first public version.
   endpoint, the Windows agent and its MSI, secret scanning of the whole history (Gitleaks and
   TruffleHog), dependency audits including NuGet (npm audit, pip-audit, Trivy) and workflow
   configuration checks (Checkov), also weekly.
+- **Semgrep** code analysis in CI, and **Dependabot** updates (npm, pip, NuGet, GitHub Actions)
+  proposed weekly on `dev`. The exact Python versions moved from `requirements.lock` to
+  `requirements-lock.txt`, which Dependabot can read; the backend one now also installs on Linux.
 - **CVE fix priority (P0 to P4)** on both vulnerability pages and both device pages: device context ×
   severity × exploitability, with the time allowed to fix it. Exploitability comes from the CISA KEV
   and EPSS catalogues, downloaded whole once a day, so the fleet's CVE list never leaves the server.

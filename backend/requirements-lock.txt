@@ -1,8 +1,9 @@
 # Lockfile de reproductibilité (audit sécurité du 2026-09-17, finding #5).
 # Généré par 'pip freeze' — versions EXACTES résolues, pour un build reproductible :
-#   pip install -r requirements.lock
+#   pip install -r requirements-lock.txt
 # requirements.txt (bornes >=) reste la source des contraintes ; régénérer ce lock
-# après toute mise à jour volontaire de dépendance.
+# après toute mise à jour volontaire de dépendance, en gardant les marqueurs "win32" que
+# 'pip freeze' retire (la CI installe ce fichier sous Linux).
 aiofile==3.14.0
 annotated-doc==0.0.7
 annotated-types==0.9.0
@@ -83,8 +84,8 @@ pyperclip==1.11.0
 pytest==9.2.0
 python-dotenv==1.2.5
 python-multipart==0.0.37
-pywin32-ctypes==0.2.3
-pywin32==312
+pywin32-ctypes==0.2.3 ; sys_platform == "win32"
+pywin32==312 ; sys_platform == "win32"
 PyYAML==6.0.5
 referencing==0.37.0
 requests==2.34.2

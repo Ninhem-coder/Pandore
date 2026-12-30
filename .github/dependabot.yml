@@ -1,0 +1,48 @@
+# Pull requests target `dev`, like every change here. One group per ecosystem keeps the number of
+# branches low. The cooldown leaves time for a hijacked release to be found and withdrawn.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /frontend
+    target-branch: dev
+    schedule: {interval: weekly, day: monday}
+    cooldown: {default-days: 7}
+    open-pull-requests-limit: 3
+    groups:
+      npm:
+        update-types: [minor, patch]
+
+  - package-ecosystem: pip
+    directories: [/backend, /endpoint-agent/server]
+    target-branch: dev
+    schedule: {interval: weekly, day: monday}
+    cooldown: {default-days: 7}
+    open-pull-requests-limit: 2
+    groups:
+      # Everything together: the lock files pin packages that depend on each other.
+      python:
+        patterns: ["*"]
+
+  - package-ecosystem: nuget
+    directory: /endpoint-agent/agent
+    target-branch: dev
+    schedule: {interval: weekly, day: monday}
+    cooldown: {default-days: 7}
+    open-pull-requests-limit: 2
+    groups:
+      nuget:
+        patterns: ["*"]
+    ignore:
+      # Major versions follow the .NET target and the WiX licence: a decision, not an update.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule: {interval: weekly, day: monday}
+    cooldown: {default-days: 7}
+    open-pull-requests-limit: 2
+    groups:
+      actions:
+        patterns: ["*"]

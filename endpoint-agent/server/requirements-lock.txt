@@ -1,6 +1,6 @@
 # Lockfile de reproductibilité (audit sécurité du 2026-09-17, finding #5).
 # Généré par 'pip freeze' — versions EXACTES résolues, pour un build reproductible :
-#   pip install -r requirements.lock
+#   pip install -r requirements-lock.txt
 # requirements.txt (bornes >=) reste la source des contraintes ; régénérer ce lock
 # après toute mise à jour volontaire de dépendance.
 alembic==1.20.1

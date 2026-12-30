@@ -27,7 +27,7 @@ jobs:
       VERSION: "8.30.1"
       SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -47,7 +47,7 @@ jobs:
       VERSION: "3.101.0"
       SHA256: 6e23e5a51c4be627243c31300c3b00f0aa8582d8de691c6be1d0a0b4e4108b67
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -69,11 +69,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
       - name: npm audit
@@ -81,10 +81,10 @@ jobs:
         run: npm audit --audit-level=high
       - name: pip-audit (Pandore backend)
         if: always()
-        run: pipx run pip-audit -r backend/requirements.lock
+        run: pipx run pip-audit -r backend/requirements-lock.txt
       - name: pip-audit (Vanitas server)
         if: always()
-        run: pipx run pip-audit -r endpoint-agent/server/requirements.lock
+        run: pipx run pip-audit -r endpoint-agent/server/requirements-lock.txt
 
   trivy:
     name: Vulnerabilities (Trivy)
@@ -94,10 +94,10 @@ jobs:
       VERSION: "0.77.0"
       SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           dotnet-version: "10.0.x"
       # The binary pinned by SHA-256, not the action: its tags were hijacked in March 2026
@@ -116,7 +116,7 @@ jobs:
       - name: Scan npm, Python and NuGet packages
         run: >-
           "$RUNNER_TEMP/trivy" fs . --scanners vuln --include-dev-deps
-          --file-patterns 'pip:requirements\.lock$'
+          --file-patterns 'pip:requirements-lock\.txt$'
           --severity HIGH,CRITICAL --exit-code 1
 
   checkov:
@@ -124,11 +124,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
       # The workflows are the only infrastructure code here; add frameworks with the first Dockerfile.
       - run: pipx run checkov==3.4.15 --directory . --framework github_actions --compact --quiet
+
+  semgrep:
+    name: Code analysis (Semgrep)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      # Excluded rule: it rejects P-256, which NIST still approves and the Vanitas CA uses.
+      # A false positive elsewhere: `# nosemgrep: <rule>` on the line, with the reason.
+      - run: >-
+          pipx run semgrep==1.190.0 scan --error --metrics=off
+          --config p/security-audit --config p/python --config p/javascript --config p/react
+          --config p/csharp --config p/github-actions
+          --exclude-rule python.cryptography.security.insufficient-ec-key-size.insufficient-ec-key-size
