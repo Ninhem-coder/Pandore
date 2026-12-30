@@ -1,20 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { LOCALES, STORAGE_KEY, loadLang, normalizeLang, setCurrentLang, storedLang, translate } from "./core.js";
+import { LOCALES, STORAGE_KEY, getLang, loadLang, normalizeLang, setCurrentLang, translate } from "./core.js";
 
 const I18nContext = createContext(null);
-
-function readStoredLang() {
-  const code = storedLang();
-  setCurrentLang(code);
-  return code;
-}
 
 /**
  * Interface language for the whole app. The choice is kept per browser (localStorage) and
  * mirrored on `<html lang>` so screen readers and the browser's hyphenation follow it.
  */
 export function I18nProvider({ children }) {
-  const [lang, setLangState] = useState(readStoredLang);
+  const [lang, setLangState] = useState(getLang); // set by main.jsx, with its dictionary loaded
 
   useEffect(() => {
     document.documentElement.lang = lang;

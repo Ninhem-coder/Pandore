@@ -28,6 +28,11 @@ changes are listed under *Unreleased* until the first public version.
 - Unified sidebar: a rail to switch between the Pandore and Vanitas "worlds" and a collapsible
   navigation column; `Ctrl K` focuses the global search.
 
+- **Continuous integration**, on every push to `dev` and every pull request: a walk through every demo
+  page in a browser (French and English), both servers started on empty data up to an enrolled
+  endpoint, the Windows agent and its MSI, secret scanning of the whole history (Gitleaks and
+  TruffleHog) and dependency audits (also weekly).
+
 ### Changed
 
 - **Dependencies updated**: React 19, Vite 8.4 (fixes GHSA-p4f5-76q4-ffq7, remote code execution on

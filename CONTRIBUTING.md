@@ -54,6 +54,7 @@ Run the checks of every part you touched before opening a pull request:
 |---|---|
 | Backend | `.\.venv\Scripts\python.exe -m pytest tests/ -q` (needs `backend/.env` or placeholder `MDE_*` / `AZURE_*` variables) |
 | Dashboard | `npx vitest run` and `npx vite build` |
+| Demo pages | `npm run build:demo` then `npm run smoke:demo` (needs Chrome or Edge) |
 | Vanitas server | `.\.venv\Scripts\python.exe -m pytest tests/ -q` |
 | Vanitas agent | `dotnet test EndpointAgent.sln` (in `endpoint-agent/agent`, Windows) |
 

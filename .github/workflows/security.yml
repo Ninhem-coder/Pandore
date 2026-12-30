@@ -1,0 +1,87 @@
+name: Security
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+  schedule:
+    # Monday 06:00 UTC: new vulnerabilities are published without any change here.
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Both scanners are downloaded from their official releases, pinned by version and SHA-256. They read
+# the whole history: a secret removed by a later commit is still public.
+jobs:
+  gitleaks:
+    name: Secrets (Gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERSION: "8.30.1"
+      SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install Gitleaks
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tar.gz" "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "${SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+      # --redact: the logs of a public repository are public.
+      - run: '"$RUNNER_TEMP/gitleaks" git . --config .gitleaks.toml --redact --verbose --no-banner'
+
+  trufflehog:
+    name: Secrets (TruffleHog)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERSION: "3.101.0"
+      SHA256: 6e23e5a51c4be627243c31300c3b00f0aa8582d8de691c6be1d0a0b4e4108b67
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install TruffleHog
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/trufflehog.tar.gz" "https://github.com/trufflesecurity/trufflehog/releases/download/v${VERSION}/trufflehog_${VERSION}_linux_amd64.tar.gz"
+          echo "${SHA256}  $RUNNER_TEMP/trufflehog.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/trufflehog.tar.gz" -C "$RUNNER_TEMP" trufflehog
+      - name: Scan the history
+        # Tests each candidate against its service; reports those that work or could not be tested.
+        # jq keeps the location only: TruffleHog prints the secret itself, and these logs are public.
+        shell: bash
+        run: |
+          "$RUNNER_TEMP/trufflehog" git "file://$PWD" --results=verified,unknown --fail --no-update --json --log-level=-1 \
+            | jq -r '"\(.DetectorName) verified=\(.Verified) \(.SourceMetadata.Data.Git | "\(.file):\(.line) commit \(.commit)")"'
+
+  dependencies:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: npm audit
+        working-directory: frontend
+        run: npm audit --audit-level=high
+      - name: pip-audit (Pandore backend)
+        if: always()
+        run: pipx run pip-audit -r backend/requirements.lock
+      - name: pip-audit (Vanitas server)
+        if: always()
+        run: pipx run pip-audit -r endpoint-agent/server/requirements.lock

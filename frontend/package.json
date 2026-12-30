@@ -9,7 +9,8 @@
     "build": "vite build",
     "build:demo": "vite build --mode demo --outDir dist-demo",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "smoke:demo": "node scripts/smoke-demo.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

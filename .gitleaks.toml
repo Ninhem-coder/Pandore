@@ -1,0 +1,12 @@
+title = "Pandore"
+
+[extend]
+useDefault = true
+
+# Secrets specific to this project, that no generic rule can recognise. Templates leave them empty.
+[[rules]]
+id = "pandore-env-secret"
+description = "Pandore or Vanitas secret with a value in an environment file"
+regex = '''(?m)^\s*(?:CA_KEY_PASSPHRASE|SHELL_SESSION_TOKEN|VANITAS_SHELL_TOKEN|SMTP_PASSWORD)=["']?([^\s"'#]{8,})'''
+secretGroup = 1
+keywords = ["ca_key_passphrase", "shell_session_token", "vanitas_shell_token", "smtp_password"]

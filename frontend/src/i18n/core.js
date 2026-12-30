@@ -64,7 +64,7 @@ export function translate(lang, key, vars) {
 
 let currentLang = DEFAULT_LANG;
 
-/** Called by `I18nProvider` whenever the language changes (and once at start-up). */
+/** Called by `I18nProvider` whenever the language changes (and by `main.jsx` at start-up). */
 export function setCurrentLang(lang) {
   currentLang = normalizeLang(lang);
 }
