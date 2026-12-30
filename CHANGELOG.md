@@ -30,6 +30,9 @@ changes are listed under *Unreleased* until the first public version.
 
 ### Changed
 
+- **Dependencies updated**: React 19, Vite 8.4 (fixes GHSA-p4f5-76q4-ffq7, remote code execution on
+  a network-exposed development server), Vitest 5, and every Python package of both servers; lock
+  files regenerated. The .NET agent is not included.
 - **Vanitas overview redesigned** ("bento" layout): a fleet posture card and six KPI tiles at
   the top, each tile carrying its 7-day change and 30-day sparkline (the separate "Trends"
   band is merged into them, and the two "silent" thresholds now share one tile). Below, two

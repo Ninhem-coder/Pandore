@@ -140,7 +140,7 @@ The full picture, with data-flow and sequence diagrams, is in
 
 | Layer | Technology | Why |
 |---|---|---|
-| Dashboard | React 18, Vite, plain JavaScript and CSS | Fast local development; code-split pages; no UI framework lock-in. |
+| Dashboard | React 19, Vite, plain JavaScript and CSS | Fast local development; code-split pages; no UI framework lock-in. |
 | Backend | Python, FastAPI, httpx, MSAL | Thin async-friendly API over Microsoft Graph and the Defender API. |
 | AI integration | FastMCP | Exposes the same functions to Claude Desktop over stdio. |
 | Accounts | Argon2 (`argon2-cffi`), JSON files with atomic writes | Simple, file-based storage for a single-instance tool. |

@@ -89,7 +89,7 @@ export default function SortMenu({ options, value, dir, onChange, className = ""
             return (
               <button
                 key={o.value}
-                ref={(el) => (itemRefs.current[i] = el)}
+                ref={(el) => { itemRefs.current[i] = el; }}
                 type="button"
                 role="menuitemradio"
                 aria-checked={on}
@@ -108,7 +108,7 @@ export default function SortMenu({ options, value, dir, onChange, className = ""
             {["asc", "desc"].map((d, j) => (
               <button
                 key={d}
-                ref={(el) => (itemRefs.current[options.length + j] = el)}
+                ref={(el) => { itemRefs.current[options.length + j] = el; }}
                 type="button"
                 role="menuitemradio"
                 aria-checked={dir === d}
