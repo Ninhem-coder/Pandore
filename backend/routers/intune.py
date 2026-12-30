@@ -3,7 +3,7 @@ d'applications, secure score) + section transverse Intune/Defender (/api/history
 /api/device-overview, /api/device-inventory). Déplacé de api_server.py le 2026-09-12."""
 from typing import Optional
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
@@ -269,9 +269,17 @@ def packaging_download(job_id: str = IdPath("ID du job de packaging"), _admin: N
 
 
 # ── Bibliothèque d'applications (2026-08-26, voir intune/app_library.py).
+# Textes pouvant contenir une licence ou un mot de passe d'installation : admin seulement (2026-12-30).
+_ADMIN_ONLY_PACKAGE_FIELDS = ("installCommand", "uninstallCommand", "detectionScript")
+
+
 @router.get("/api/intune/app-library")
-def library_list():
-    return intune_library_tools.list_library_apps()
+def library_list(request: Request):
+    entries = intune_library_tools.list_library_apps()
+    if request.state.user["role"] == "admin":
+        return entries
+    hidden = dict.fromkeys(_ADMIN_ONLY_PACKAGE_FIELDS)
+    return [{**e, "package": {**e["package"], **hidden}} if e.get("package") else e for e in entries]
 
 
 @router.post("/api/intune/app-library/manual")

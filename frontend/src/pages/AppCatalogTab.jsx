@@ -141,7 +141,7 @@ function LibraryIcon({ name, icon }) {
  * (`.wizard-overlay`/`.wizard-shell`, Échap/clic dehors — copié depuis
  * `EditAppTab.jsx::EditAppModal`). */
 function LibraryDetailModal({ entry, onClose, onNavigate }) {
-  const { user } = useAuth();
+  const isAdmin = useAuth().user.role === "admin";
   const shellRef = useRef(null);
   const isPackaged = entry.source === "packaged" && !!entry.package;
   const updateWarning = entry.package?.updateWarning || null;
@@ -220,21 +220,27 @@ function LibraryDetailModal({ entry, onClose, onNavigate }) {
             <>
               <div className="wizard-result-grid">
                 <div className="wizard-result-col">
-                  <div className="wizard-field-group">
-                    <div className="wizard-result-row">
-                      <p className="filter-chip-group-label">{tr("apps.installCommand")}</p>
-                      <CopyButton text={entry.package.installCommand} />
-                    </div>
-                    <pre className="wizard-code-block">{entry.package.installCommand}</pre>
-                  </div>
+                  {isAdmin ? (
+                    <>
+                      <div className="wizard-field-group">
+                        <div className="wizard-result-row">
+                          <p className="filter-chip-group-label">{tr("apps.installCommand")}</p>
+                          <CopyButton text={entry.package.installCommand} />
+                        </div>
+                        <pre className="wizard-code-block">{entry.package.installCommand}</pre>
+                      </div>
 
-                  <div className="wizard-field-group">
-                    <div className="wizard-result-row">
-                      <p className="filter-chip-group-label">{tr("apps.uninstallCommand")}</p>
-                      <CopyButton text={entry.package.uninstallCommand} />
-                    </div>
-                    <pre className="wizard-code-block">{entry.package.uninstallCommand}</pre>
-                  </div>
+                      <div className="wizard-field-group">
+                        <div className="wizard-result-row">
+                          <p className="filter-chip-group-label">{tr("apps.uninstallCommand")}</p>
+                          <CopyButton text={entry.package.uninstallCommand} />
+                        </div>
+                        <pre className="wizard-code-block">{entry.package.uninstallCommand}</pre>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="card-note">{tr("apps.commandsAdminOnly")}</p>
+                  )}
 
                   <div className="wizard-field-group">
                     <p className="filter-chip-group-label">{tr("apps.requirements")}</p>
@@ -249,18 +255,20 @@ function LibraryDetailModal({ entry, onClose, onNavigate }) {
                   </div>
                 </div>
 
-                <div className="wizard-result-col">
-                  <div className="wizard-field-group">
-                    <div className="wizard-result-row">
-                      <p className="filter-chip-group-label">{tr("apps.detectionScript")}</p>
-                      <CopyButton text={entry.package.detectionScript} />
+                {isAdmin && (
+                  <div className="wizard-result-col">
+                    <div className="wizard-field-group">
+                      <div className="wizard-result-row">
+                        <p className="filter-chip-group-label">{tr("apps.detectionScript")}</p>
+                        <CopyButton text={entry.package.detectionScript} />
+                      </div>
+                      <pre className="wizard-code-block wizard-code-block-tall">{entry.package.detectionScript}</pre>
                     </div>
-                    <pre className="wizard-code-block wizard-code-block-tall">{entry.package.detectionScript}</pre>
                   </div>
-                </div>
+                )}
               </div>
 
-              {user.role === "admin" && (
+              {isAdmin && (
                 <div className="wizard-actions library-manual-actions">
                   <a
                     className="library-download-btn"

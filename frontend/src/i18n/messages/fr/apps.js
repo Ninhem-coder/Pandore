@@ -30,6 +30,7 @@ export default {
   "apps.installCommand": "Commande d'installation",
   "apps.loadingLibrary": "Chargement de la bibliothèque…",
   "apps.manualAdd": "Ajout manuel",
+  "apps.commandsAdminOnly": "Les commandes d'installation et le script de détection ne sont visibles que par les administrateurs.",
   "apps.manualNoDeliverable": "Ajout manuel — aucun livrable technique associé, rien à copier-coller ici.",
   "apps.modifiedOn": "modifiée le {date}",
   "apps.nameAria": "Nom de l'application",
