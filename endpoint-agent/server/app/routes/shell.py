@@ -21,8 +21,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..models import Agent, ShellSession, ShellSessionEvent
-from ..security import get_current_agent, require_shell_token
+from ..models import Agent, AgentCommand, ShellSession, ShellSessionEvent
+from ..security import get_actor, get_current_agent, require_shell_token
 
 router = APIRouter(tags=["shell"])
 
@@ -56,7 +56,14 @@ def create_session(
     if agent.id != agent_id:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Ce certificat ne correspond pas à cet agent.")
 
-    session = ShellSession(agent_id=agent_id)
+    # L'agent ne connaît pas le demandeur : c'est la dernière commande d'ouverture mise en file.
+    started_by = db.scalars(
+        select(AgentCommand.actor)
+        .where(AgentCommand.agent_id == agent_id, AgentCommand.command_type == "start_shell_session")
+        .order_by(AgentCommand.id.desc())
+        .limit(1)
+    ).first()
+    session = ShellSession(agent_id=agent_id, started_by=started_by)
     db.add(session)
     db.commit()
     db.refresh(session)
@@ -168,6 +175,8 @@ class SessionStatusOut(BaseModel):
     started_at: datetime
     last_activity_at: datetime
     is_stale: bool
+    started_by: str | None
+    stopped_by: str | None
 
 
 def _to_status_out(session: ShellSession) -> SessionStatusOut:
@@ -178,6 +187,8 @@ def _to_status_out(session: ShellSession) -> SessionStatusOut:
         started_at=session.started_at,
         last_activity_at=session.last_activity_at,
         is_stale=_is_stale(session),
+        started_by=session.started_by,
+        stopped_by=session.stopped_by,
     )
 
 
@@ -216,6 +227,7 @@ class SessionEventOut(BaseModel):
     source: str | None
     content: str
     created_at: datetime
+    actor: str | None
 
 
 @router.get(
@@ -234,7 +246,9 @@ def get_events(session_id: str, since_id: int = 0, db: Session = Depends(get_db)
         .order_by(ShellSessionEvent.id)
     ).all()
     return [
-        SessionEventOut(id=e.id, direction=e.direction, source=e.source, content=e.content, created_at=e.created_at)
+        SessionEventOut(
+            id=e.id, direction=e.direction, source=e.source, content=e.content, created_at=e.created_at, actor=e.actor
+        )
         for e in events
     ]
 
@@ -247,14 +261,19 @@ class SendInputIn(BaseModel):
     "/shell/sessions/{session_id}/input",
     dependencies=[Depends(require_shell_token)],
 )
-def send_input(session_id: str, payload: SendInputIn, db: Session = Depends(get_db)) -> dict:
+def send_input(
+    session_id: str,
+    payload: SendInputIn,
+    db: Session = Depends(get_db),
+    actor: str | None = Depends(get_actor),
+) -> dict:
     session = db.get(ShellSession, session_id)
     if session is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Session introuvable.")
     if session.status != "active":
         raise HTTPException(status.HTTP_409_CONFLICT, "Cette session n'est plus active.")
 
-    db.add(ShellSessionEvent(session_id=session_id, direction="input", content=payload.line))
+    db.add(ShellSessionEvent(session_id=session_id, direction="input", content=payload.line, actor=actor))
     db.commit()
     return {"ok": True}
 
@@ -263,11 +282,15 @@ def send_input(session_id: str, payload: SendInputIn, db: Session = Depends(get_
     "/shell/sessions/{session_id}/stop",
     dependencies=[Depends(require_shell_token)],
 )
-def stop_session(session_id: str, db: Session = Depends(get_db)) -> dict:
+def stop_session(
+    session_id: str, db: Session = Depends(get_db), actor: str | None = Depends(get_actor)
+) -> dict:
     session = db.get(ShellSession, session_id)
     if session is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Session introuvable.")
 
+    if not session.stop_requested:
+        session.stopped_by = actor
     session.stop_requested = True
     db.commit()
     return {"ok": True}

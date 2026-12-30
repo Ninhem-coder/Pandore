@@ -16,6 +16,7 @@ from pathlib import Path
 # script lui-même sur sys.path, pas son parent.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from app import ca  # noqa: E402
 from app.db import SessionLocal, init_db  # noqa: E402
 from app.models import EnrollmentToken  # noqa: E402
 from app.security import generate_token, hash_token  # noqa: E402
@@ -27,6 +28,11 @@ def main() -> None:
         "--count", type=int, default=1, help="Nombre de tokens à générer (défaut : 1)."
     )
     args = parser.parse_args()
+
+    if not ca.CA_CERT_PATH.exists():
+        sys.exit("CA absente : lancer scripts/generate_ca.py.")
+    # stderr : stdout ne porte que les tokens, pour un usage scripté.
+    print(f"CAFINGERPRINT={ca.get_ca_fingerprint()}", file=sys.stderr)
 
     init_db()
     db = SessionLocal()

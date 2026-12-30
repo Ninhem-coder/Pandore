@@ -186,17 +186,17 @@ def get_shell_session_events(session_id: str, since_id: int = 0) -> list[dict]:
 
 
 @handle_tool_errors
-def send_shell_input(session_id: str, line: str) -> dict:
+def send_shell_input(session_id: str, line: str, actor: str | None = None) -> dict:
     validate_graph_id(session_id, "session_id")
-    resp = _get_client().post(f"/shell/sessions/{session_id}/input", json={"line": line})
+    resp = _get_client().post(f"/shell/sessions/{session_id}/input", json={"line": line}, headers=_actor_headers(actor))
     resp.raise_for_status()
     return resp.json()
 
 
 @handle_tool_errors
-def stop_shell_session(session_id: str) -> dict:
+def stop_shell_session(session_id: str, actor: str | None = None) -> dict:
     validate_graph_id(session_id, "session_id")
-    resp = _get_client().post(f"/shell/sessions/{session_id}/stop", json={})
+    resp = _get_client().post(f"/shell/sessions/{session_id}/stop", json={}, headers=_actor_headers(actor))
     resp.raise_for_status()
     return resp.json()
 
@@ -446,11 +446,11 @@ def remove_child_group(parent_id: str, child_id: str, actor: str | None = None) 
 
 
 @handle_tool_errors
-def purge_history(days: int) -> dict:
+def purge_history(days: int, suspicious_days: int) -> dict:
     """Supprime, côté serveur Vanitas, les lignes de conformité/commandes/inventaire plus
     anciennes que `days` jours (voir `routes/maintenance.py` côté Vanitas pour le détail —
     JAMAIS le journal d'audit des sessions terminal, exclu délibérément là-bas)."""
-    resp = _get_client().post("/maintenance/purge-history", json={"days": days})
+    resp = _get_client().post("/maintenance/purge-history", json={"days": days, "suspicious_days": suspicious_days})
     resp.raise_for_status()
     return resp.json()
 

@@ -280,6 +280,11 @@ class ShellSession(Base):
     # table sert donc à la fois de file de relais ET de journal d'audit complet (voir
     # `ShellSessionEvent` ci-dessous) — pas de structure de file séparée.
     last_delivered_input_id: Mapped[int] = mapped_column(default=0)
+    # Qui a ouvert / demandé la fermeture (2026-12-30) — recopié ici car la commande
+    # `start_shell_session` qui portait ce nom est purgée après 90 jours, pas ce journal. `None` :
+    # session antérieure, ou fermée par l'agent lui-même.
+    started_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    stopped_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
 
 class ShellSessionEvent(Base):
@@ -304,6 +309,9 @@ class ShellSessionEvent(Base):
     # `AgentCommand.result` (jalon 6) plutôt que de rejouer la même progression 4000→8000→Text.
     content: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_utcnow)
+    # Compte Pandore qui a tapé CETTE ligne (2026-12-30) : deux personnes peuvent piloter la même
+    # session. `None` pour une sortie, ou une ligne antérieure.
+    actor: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
 
 class ComplianceRule(Base):
@@ -675,10 +683,8 @@ class SuspiciousEvent(Base):
     serveur n'a lui-même aucune notion de compte (`require_shell_token`, un secret partagé),
     c'est Pandore qui connaît l'utilisateur connecté et transmet son nom à chaque triage.
 
-    Exclu de la purge de rétention (`routes/maintenance.py`) — même traitement que
-    `shell_sessions`/`shell_session_events` : c'est un journal d'audit sécurité, pas une donnée
-    opérationnelle qui grossit sans être relue (le volume reste bas par construction, le
-    filtrage étant déjà fait côté agent avant l'envoi)."""
+    Purgé avec sa PROPRE durée, plus longue que l'historique opérationnel (1 an par défaut côté
+    Pandore, 2026-12-30) — voir `routes/maintenance.py`."""
 
     __tablename__ = "suspicious_events"
     __table_args__ = (

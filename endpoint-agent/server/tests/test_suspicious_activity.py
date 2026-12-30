@@ -294,7 +294,7 @@ class TestSuspiciousRules:
 
 
 class TestPurgeExclusion:
-    def test_purge_history_never_deletes_suspicious_events(self, client, db, auth_headers):
+    def test_operational_purge_never_deletes_suspicious_events(self, client, db, auth_headers):
         # Événement délibérément "vieux" (bien au-delà de n'importe quel seuil de rétention
         # testable) — s'il existait la moindre logique de purge dessus, ce test la prendrait en
         # défaut.
@@ -308,10 +308,9 @@ class TestPurgeExclusion:
 
         r = client.post("/maintenance/purge-history", json={"days": 7}, headers=auth_headers)
         assert r.status_code == 200
-        # La route de purge ne connaît même pas cette table — son contrat de réponse n'a aucun
-        # champ "suspicious_events_deleted" (voir routes/maintenance.py, jamais modifié pour ce
-        # jalon).
-        assert "suspicious_events_deleted" not in r.json()
+        # Durée propre à cette table (2026-12-30) : sans `suspicious_days`, rien n'est supprimé —
+        # le cas avec est couvert par test_audit_followup.py.
+        assert r.json()["suspicious_events_deleted"] == 0
 
         assert db.query(models.SuspiciousEvent).count() == 1
         assert db.get(models.SuspiciousEvent, e.id) is not None

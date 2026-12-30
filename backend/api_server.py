@@ -246,6 +246,9 @@ async def _history_snapshot_loop():
 # mécanisme brut (`vanitas_client.purge_history`), la DÉCISION de quand/à quel seuil purger
 # vit ici, au même endroit que le reste des boucles de fond de ce dashboard.
 VANITAS_PURGE_RETENTION_DAYS = int(os.environ.get("VANITAS_PURGE_RETENTION_DAYS", "90"))
+# Activités suspectes : preuves de sécurité, gardées plus longtemps (2026-12-30, 1 an validé par
+# Nicolas) — auparavant jamais purgées.
+VANITAS_SUSPICIOUS_RETENTION_DAYS = int(os.environ.get("VANITAS_SUSPICIOUS_RETENTION_DAYS", "365"))
 VANITAS_PURGE_CHECK_SECONDS = int(os.environ.get("VANITAS_PURGE_CHECK_SECONDS", str(24 * 3600)))
 
 
@@ -260,7 +263,9 @@ async def _vanitas_purge_loop():
     d'erreur plutôt que de lever — jamais de crash de cette boucle pour autant."""
     while True:
         try:
-            result = await asyncio.to_thread(vanitas_client.purge_history, VANITAS_PURGE_RETENTION_DAYS)
+            result = await asyncio.to_thread(
+                vanitas_client.purge_history, VANITAS_PURGE_RETENTION_DAYS, VANITAS_SUSPICIOUS_RETENTION_DAYS
+            )
             if isinstance(result, dict) and result.get("error"):
                 logging.getLogger(__name__).warning(
                     "Purge de l'historique Vanitas ignorée (serveur indisponible ou non configuré) : %s",

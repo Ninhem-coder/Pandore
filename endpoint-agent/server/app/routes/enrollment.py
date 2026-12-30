@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 
 from cryptography import x509
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 from sqlalchemy import update
 from sqlalchemy.orm import Session
@@ -38,6 +39,16 @@ class EnrollResponse(BaseModel):
     agent_id: str
     certificate_pem: str
     ca_certificate_pem: str
+
+
+@router.get("/ca", response_class=PlainTextResponse)
+def get_ca() -> str:
+    """Certificat PUBLIC de la CA, sans authentification (2026-12-30) : l'agent le télécharge avant
+    d'être enrôlé, compare son empreinte à celle reçue à l'installation, et n'envoie son token
+    qu'à un serveur validé par cette CA."""
+    if not ca.CA_CERT_PATH.exists():
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "CA non configurée.")
+    return ca.get_ca_certificate_pem().decode("utf-8")
 
 
 @router.post("/enroll", response_model=EnrollResponse)

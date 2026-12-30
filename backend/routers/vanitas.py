@@ -230,19 +230,23 @@ def vanitas_shell_session_events(
 
 @router.post("/api/vanitas/shell/sessions/{session_id}/input")
 def vanitas_shell_send_input(
+    request: Request,
     body: ShellInputBody,
     session_id: str = IdPath("Identifiant de session de terminal"),
     _perm: None = Depends(require_vanitas_write("terminal")),
 ):
-    return vanitas_client.send_shell_input(session_id=session_id, line=body.line)
+    return vanitas_client.send_shell_input(
+        session_id=session_id, line=body.line, actor=request.state.user["username"]
+    )
 
 
 @router.post("/api/vanitas/shell/sessions/{session_id}/stop")
 def vanitas_shell_stop(
+    request: Request,
     session_id: str = IdPath("Identifiant de session de terminal"),
     _perm: None = Depends(require_vanitas_write("terminal")),
 ):
-    return vanitas_client.stop_shell_session(session_id=session_id)
+    return vanitas_client.stop_shell_session(session_id=session_id, actor=request.state.user["username"])
 
 
 # ── Conformité (jalon 11) — le CATALOGUE COMPLET (avec `script_content`, du code exécuté en

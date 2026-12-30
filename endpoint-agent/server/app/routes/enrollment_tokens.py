@@ -12,11 +12,11 @@ Le token en clair n'est JAMAIS stocké — seul son hash SHA-256 (`EnrollmentTok
 vérifié par `enrollment.py::enroll`). Cette route est le SEUL moment où il existe en clair :
 renvoyé une fois dans la réponse, jamais consultable après coup — même contrat qu'un jeton
 d'API classique ("copie-le maintenant, il ne sera plus jamais affiché")."""
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from .. import audit
+from .. import audit, ca
 from ..db import get_db
 from ..models import EnrollmentToken
 from ..security import generate_token, get_actor, hash_token, require_shell_token
@@ -26,6 +26,7 @@ router = APIRouter(tags=["enrollment-tokens"])
 
 class EnrollmentTokenOut(BaseModel):
     token: str
+    ca_fingerprint: str
 
 
 @router.post(
@@ -36,6 +37,9 @@ class EnrollmentTokenOut(BaseModel):
 def create_enrollment_token(
     db: Session = Depends(get_db), actor: str | None = Depends(get_actor)
 ) -> EnrollmentTokenOut:
+    # Vérifiée AVANT de créer le token : sans CA, aucun poste ne pourrait l'utiliser.
+    if not ca.CA_CERT_PATH.exists():
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "CA absente : lancer scripts/generate_ca.py.")
     token = generate_token()
     db.add(EnrollmentToken(token_hash=hash_token(token)))
     # Label du journal : derniers caractères du token seulement (jamais le token entier en
@@ -45,4 +49,4 @@ def create_enrollment_token(
     # le journal.
     audit.record_event(db, "poste", "enrollment_token_created", f"Token d'enrôlement (…{token[-8:]})", actor=actor)
     db.commit()
-    return EnrollmentTokenOut(token=token)
+    return EnrollmentTokenOut(token=token, ca_fingerprint=ca.get_ca_fingerprint())

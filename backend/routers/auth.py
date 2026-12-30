@@ -42,27 +42,32 @@ def _public_user(user: dict) -> dict:
     }
 
 
-@router.post("/api/auth/login")
-def auth_login(body: LoginBody, request: Request, response: Response):
-    # Anti-bruteforce (2026-09-12) — throttle par IP source, voir auth/throttle.py. Vérifié AVANT
-    # le hachage argon2 : une IP verrouillée ne fait même pas travailler le CPU.
+def _throttle_or_429(request: Request, username: str) -> str:
+    """IP source de la requête ; lève 429 si elle est verrouillée (voir auth/throttle.py). À
+    appeler AVANT argon2 : une tentative bloquée ne fait même pas travailler le CPU."""
     client_ip = request.client.host if request.client else "unknown"
-    retry_after = login_throttle.check(client_ip)
+    retry_after = login_throttle.check(client_ip, username)
     if retry_after is not None:
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,
-            "Trop de tentatives de connexion échouées. Réessaie dans quelques minutes.",
+            "Trop de tentatives échouées. Réessaie dans quelques minutes.",
             headers={"Retry-After": str(int(retry_after) + 1)},
         )
+    return client_ip
+
+
+@router.post("/api/auth/login")
+def auth_login(body: LoginBody, request: Request, response: Response):
+    client_ip = _throttle_or_429(request, body.username)
     user = auth_store.find_user_by_username(body.username)
     # Toujours faire tourner argon2 (contre DUMMY_HASH si l'identifiant n'existe pas) — sinon un
     # court-circuit Python créerait un canal de timing distinguant "identifiant inconnu" (quasi
     # instantané) de "identifiant connu, mauvais mot de passe" (temps de hachage argon2 complet).
     password_ok = verify_password(body.password, user["password_hash"] if user else DUMMY_HASH)
     if not user or not password_ok:
-        login_throttle.record_failure(client_ip)
+        login_throttle.record_failure(client_ip, body.username)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Identifiant ou mot de passe incorrect.")
-    login_throttle.reset(client_ip)
+    login_throttle.reset(client_ip, body.username)
     token = auth_store.create_session(user["id"])
     response.set_cookie(
         SESSION_COOKIE_NAME,
@@ -104,8 +109,12 @@ class UpdateMeBody(BaseModel):
 @router.put("/api/auth/me")
 def auth_update_me(body: UpdateMeBody, request: Request):
     current = request.state.user
+    # Même frein que la connexion : une session volée ne doit pas permettre de deviner le mot de
+    # passe du compte ici.
+    client_ip = _throttle_or_429(request, current["username"])
     user = auth_store.get_user(current["id"])
     if user is None or not verify_password(body.current_password, user["password_hash"]):
+        login_throttle.record_failure(client_ip, current["username"])
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Mot de passe actuel incorrect.")
 
     username = user["username"]

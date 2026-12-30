@@ -46,6 +46,13 @@ def get_ca_certificate_pem() -> bytes:
     return CA_CERT_PATH.read_bytes()
 
 
+def get_ca_fingerprint() -> str:
+    """SHA-256 du certificat de la CA (DER, hexadécimal majuscule), à donner à l'installation d'un
+    agent par un autre canal que le réseau : c'est ce qui lui permet de reconnaître le vrai serveur
+    au tout premier contact (voir routes/enrollment.py::get_ca)."""
+    return x509.load_pem_x509_certificate(CA_CERT_PATH.read_bytes()).fingerprint(hashes.SHA256()).hex().upper()
+
+
 def sign_csr(csr_pem: bytes, common_name: str) -> bytes:
     """Signe une CSR avec la CA, en imposant NOTRE PROPRE `common_name` (le sujet demandé
     dans la CSR par l'agent n'a aucune valeur — c'est la CA qui décide de l'identité finale,

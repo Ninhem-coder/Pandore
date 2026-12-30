@@ -16,9 +16,11 @@ Mêmes deux tiers d'authentification que `routes/installers.py` : gestion du paq
 (upload/liste/suppression) en `require_shell_token`, téléchargement en mTLS agent.
 """
 import hashlib
+import mmap
 import shutil
 import uuid
 from datetime import datetime
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
@@ -53,6 +55,18 @@ def _validate_package_filename(original_filename: str) -> None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Nom de fichier invalide.")
     if not original_filename.lower().endswith(".msi"):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Seul un fichier .msi est accepté pour l'agent.")
+
+
+# Nom du flux OLE qui porte la signature Authenticode d'un MSI.
+_MSI_SIGNATURE_STREAM = "\x05DigitalSignature".encode("utf-16-le")
+
+
+def _looks_signed(path: Path) -> bool:
+    """Présence d'une signature, PAS sa validité : la vraie vérification est faite par l'agent
+    avant d'exécuter le MSI (`Security/AuthenticodeVerifier.cs`). Évite seulement de pousser à
+    tout le parc un paquet que chaque poste refuserait."""
+    with path.open("rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as content:
+        return content.find(_MSI_SIGNATURE_STREAM) != -1
 
 
 class AgentPackageOut(BaseModel):
@@ -138,6 +152,11 @@ def upload_agent_package(
                     raise HTTPException(status.HTTP_400_BAD_REQUEST, "Fichier trop volumineux (200 Mo max).")
                 hasher.update(chunk)
                 out.write(chunk)
+        if size == 0 or not _looks_signed(dest_path):
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "Ce MSI n'est pas signé : les agents le refuseraient. Le signer avec signtool avant de l'envoyer.",
+            )
     except HTTPException:
         shutil.rmtree(entry_dir, ignore_errors=True)
         raise

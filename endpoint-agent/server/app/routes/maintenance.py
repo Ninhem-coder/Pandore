@@ -16,6 +16,9 @@ au-delà du dernier snapshot (voir `models.py`) :
   donnée opérationnelle qui grossit à chaque mutation admin, pas un journal d'audit sécurité
   comme `shell_sessions` (voir la section suivante).
 
+- `suspicious_events` (2026-12-30) — preuves de sécurité : leur propre durée (`suspicious_days`),
+  jamais celle des données opérationnelles ci-dessus ; non purgées si elle n'est pas fournie.
+
 `shell_sessions`/`shell_session_events` sont EXCLUES DÉLIBÉRÉMENT (décision explicite de
 Nicolas) : c'est un journal d'audit sécurité (qui a ouvert un shell SYSTEM sur quel poste,
 quand — voir leur propre docstring dans models.py, "ne doit JAMAIS" être effacé même quand
@@ -43,6 +46,7 @@ from ..models import (
     ComplianceSnapshot,
     InstalledApp,
     InventorySnapshot,
+    SuspiciousEvent,
 )
 from ..security import require_shell_token
 
@@ -54,10 +58,12 @@ router = APIRouter(tags=["maintenance"])
 # de faire confiance à l'appelant. Pas de plafond haut : un `days` très grand se contente de ne
 # rien supprimer, sans risque.
 _MIN_RETENTION_DAYS = 7
+_MIN_SUSPICIOUS_RETENTION_DAYS = 90
 
 
 class PurgeHistoryIn(BaseModel):
     days: int = Field(ge=_MIN_RETENTION_DAYS)
+    suspicious_days: int | None = Field(default=None, ge=_MIN_SUSPICIOUS_RETENTION_DAYS)
 
 
 class PurgeHistoryOut(BaseModel):
@@ -68,6 +74,7 @@ class PurgeHistoryOut(BaseModel):
     inventory_snapshots_deleted: int
     installed_apps_deleted: int
     audit_events_deleted: int
+    suspicious_events_deleted: int
 
 
 @router.post(
@@ -119,6 +126,17 @@ def purge_history(payload: PurgeHistoryIn, db: Session = Depends(get_db)) -> Pur
         db.query(AuditEvent).filter(AuditEvent.created_at < cutoff).delete(synchronize_session=False)
     )
 
+    suspicious_events_deleted = 0
+    if payload.suspicious_days is not None:
+        # `received_at` (horloge du serveur), pas `occurred_at` : un poste mal réglé ferait sinon
+        # disparaître ses alertes dès la purge suivante.
+        suspicious_cutoff = datetime.now(timezone.utc) - timedelta(days=payload.suspicious_days)
+        suspicious_events_deleted = (
+            db.query(SuspiciousEvent)
+            .filter(SuspiciousEvent.received_at < suspicious_cutoff)
+            .delete(synchronize_session=False)
+        )
+
     db.commit()
 
     return PurgeHistoryOut(
@@ -129,4 +147,5 @@ def purge_history(payload: PurgeHistoryIn, db: Session = Depends(get_db)) -> Pur
         inventory_snapshots_deleted=inventory_snapshots_deleted,
         installed_apps_deleted=installed_apps_deleted,
         audit_events_deleted=audit_events_deleted,
+        suspicious_events_deleted=suspicious_events_deleted,
     )
