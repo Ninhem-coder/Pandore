@@ -6,6 +6,9 @@
 *.sln text eol=crlf
 *.wxs text eol=crlf
 
+# Shell scripts break with CRLF.
+.githooks/* text eol=lf
+
 # Binary assets.
 *.png binary
 *.ico binary

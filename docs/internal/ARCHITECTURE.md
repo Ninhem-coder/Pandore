@@ -367,6 +367,8 @@ cd endpoint-agent/agent && dotnet test EndpointAgent.Tests/EndpointAgent.Tests.c
 - `security.yml` (idem + lundi) : Gitleaks (`.gitleaks.toml`), TruffleHog, `npm audit`, `pip-audit`,
   Trivy (npm, pip et NuGet), Checkov (workflows seulement, seule infra du dépôt), Semgrep. Les audits de
   paquets, Checkov et Semgrep ne sont pas requis pour merger.
+- Gitleaks tourne aussi avant chaque commit (`.githooks/pre-commit`, à activer par clone avec
+  `git config core.hooksPath .githooks` ; binaire dans le PATH ou `.tools/`).
 - `dependabot.yml` : PR hebdomadaires vers `dev`, lues depuis `main`. Actions épinglées par SHA.
 - `requirements-lock.txt` doit garder ses marqueurs `sys_platform == "win32"` après un `pip freeze`.
 - **⚠️ Dépôt public = logs publics** : garder `--redact` (Gitleaks) et le filtre `jq` (TruffleHog).

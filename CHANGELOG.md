@@ -33,6 +33,7 @@ changes are listed under *Unreleased* until the first public version.
   endpoint, the Windows agent and its MSI, secret scanning of the whole history (Gitleaks and
   TruffleHog), dependency audits including NuGet (npm audit, pip-audit, Trivy) and workflow
   configuration checks (Checkov), also weekly.
+- **Gitleaks before each commit**, through a Git hook to enable once per clone (see `CONTRIBUTING.md`).
 - **Semgrep** code analysis in CI, and **Dependabot** updates (npm, pip, NuGet, GitHub Actions)
   proposed weekly on `dev`. The exact Python versions moved from `requirements.lock` to
   `requirements-lock.txt`, which Dependabot can read; the backend one now also installs on Linux.

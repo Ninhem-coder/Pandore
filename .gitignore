@@ -132,3 +132,6 @@ backend/data/watched_cves.json
 
 # Static build of the demo mode (npm run build:demo).
 frontend/dist-demo/
+
+# Local tools (Gitleaks for the pre-commit hook)
+/.tools/

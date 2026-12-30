@@ -46,6 +46,16 @@ backend. A tenant (ideally a test tenant) is only needed to check behaviour agai
 If you add an API call to the dashboard, add the matching route to `frontend/src/demo/server.js`
 so the demo keeps working. Never use real tenant data in the demo dataset or in screenshots.
 
+### Secret check before each commit
+
+This repository is public. A Git hook runs [Gitleaks](https://github.com/gitleaks/gitleaks) on the
+staged changes and refuses a commit that contains a secret. Enable it once per clone:
+
+```powershell
+winget install Gitleaks.Gitleaks
+git config core.hooksPath .githooks
+```
+
 ## Running the checks
 
 Run the checks of every part you touched before opening a pull request:
